@@ -10,8 +10,6 @@ import (
 	"strings"
 )
 
-// Clean serves extensionless paths from matching .html files and redirects
-// explicit .html URLs to their canonical clean URLs.
 func Clean(root string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path

@@ -14,8 +14,6 @@ var compressibleTypes = map[string]bool{
 	"image/svg+xml":          true,
 }
 
-// Gzip compresses text responses for clients that accept gzip. Responses to
-// range requests, HEAD requests, and already-encoded responses are left alone.
 func Gzip(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept-Encoding")

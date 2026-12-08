@@ -44,6 +44,7 @@ Configuration:
 | `TBXM_ALLOW_WELL_KNOWN` | `true` | Serve `/.well-known/` paths |
 | `TBXM_ALLOW_DOTFILES` | empty | Comma-separated dot-prefixed names to serve, e.g. `.nojekyll,.htaccess` |
 | `TBXM_COMPRESSION` | `true` | Gzip text responses (HTML, CSS, JavaScript, JSON, SVG) for clients that accept it |
+| `TBXM_MAINTENANCE` | `false` | Serve a `503` maintenance page for every request |
 
 Place an `index.html` in each directory intended to be served. Directories
 without one return 404 rather than exposing a file listing.
@@ -51,6 +52,19 @@ without one return 404 rather than exposing a file listing.
 Missing pages return a `404 Not Found` status and keep the requested URL (no
 redirect). The page shown is `404.html` at the site root if it exists, otherwise
 a built-in default page.
+
+When `TBXM_MAINTENANCE=true`, every request receives a `503 Service Unavailable`
+page with a `Retry-After` header, regardless of the requested path or method.
+The page is built into the server binary. Configuration is read at startup, so
+with systemd apply changes to `tbxm.service` with:
+
+```sh
+sudo systemctl reload tbxm
+```
+
+The unit's `ExecReload` stops the process gracefully and `Restart=always` starts
+it again, which re-reads the environment. Set `TBXM_MAINTENANCE=false` and
+reload again to bring the site back.
 
 Any path segment starting with a `.` returns 404, except names listed in
 `TBXM_ALLOW_DOTFILES` and `.well-known` (unless disabled). `.git` and `.env`
@@ -96,5 +110,6 @@ day because the date is the complete tag.
 - `internal/web/urls`: clean URLs and `.html` redirects.
 - `internal/web/security`: `.git`/`.env` filtering and security headers.
 - `internal/web/files`: static files without directory listings.
+- `internal/web/maintenance`: maintenance page and its embedded default.
 - `internal/web/cache`: HTTP cache policy.
 - `internal/web/*_test.go`: integration tests grouped by web feature.

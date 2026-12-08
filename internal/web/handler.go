@@ -7,11 +7,11 @@ import (
 	"tbxm/internal/web/cache"
 	"tbxm/internal/web/compress"
 	"tbxm/internal/web/files"
+	"tbxm/internal/web/maintenance"
 	"tbxm/internal/web/security"
 	"tbxm/internal/web/urls"
 )
 
-// NewHandler builds the static-site handler and its middleware chain.
 func NewHandler(cfg config.Config) http.Handler {
 	allowedDotfiles := append([]string(nil), cfg.AllowDotfiles...)
 	if cfg.AllowWellKnown {
@@ -28,6 +28,7 @@ func NewHandler(cfg config.Config) http.Handler {
 	handler = security.HideEnv(handler)
 	handler = security.HideGit(handler)
 	handler = security.AllowMethods(handler)
+	handler = maintenance.Middleware(cfg.Maintenance, handler)
 	handler = security.Headers(handler)
 	return handler
 }

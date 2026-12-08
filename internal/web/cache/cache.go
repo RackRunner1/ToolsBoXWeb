@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// Middleware sets cache headers for HTML, assets, and error responses.
 func Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		isHTML := path.Ext(strings.ToLower(r.URL.Path)) == ".html" || strings.HasSuffix(r.URL.Path, "/")

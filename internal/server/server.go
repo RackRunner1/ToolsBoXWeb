@@ -14,8 +14,6 @@ import (
 	"tbxm/internal/config"
 )
 
-// Run starts the HTTP server and gracefully shuts it down on SIGINT or SIGTERM.
-// It intentionally does not install request/access logging middleware.
 func Run(cfg config.Config, handler http.Handler) error {
 	addr := net.JoinHostPort(cfg.Host, cfg.Port)
 	srv := &http.Server{

@@ -13,9 +13,6 @@ import (
 //go:embed default404.html
 var defaultNotFoundPage []byte
 
-// NewHandler serves files from root without exposing directory listings.
-// Missing paths return root/404.html, or the built-in page when the site has
-// none, with a 404 status.
 func NewHandler(root string) http.Handler {
 	fsys := noDirectoryListingFS{FileSystem: http.Dir(root)}
 	fileServer := http.FileServer(fsys)

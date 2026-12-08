@@ -8,22 +8,19 @@ import (
 	"strings"
 )
 
-// Config contains the server's environment-based configuration.
 type Config struct {
 	Host string
 	Port string
 	Root string
 
-	// AllowWellKnown serves the /.well-known directory when true.
 	AllowWellKnown bool
-	// AllowDotfiles lists additional dot-prefixed names to serve, such as ".nojekyll".
-	AllowDotfiles []string
+	AllowDotfiles  []string
 
-	// Compression enables gzip compression of text responses when true.
 	Compression bool
+
+	Maintenance bool
 }
 
-// Load reads configuration from the environment and validates the site root.
 func Load() (Config, error) {
 	cfg := Config{
 		Host: envOrDefault("TBXM_HOST", "0.0.0.0"),
@@ -45,6 +42,10 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	cfg.Compression, err = boolOrDefault("TBXM_COMPRESSION", true)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.Maintenance, err = boolOrDefault("TBXM_MAINTENANCE", false)
 	if err != nil {
 		return Config{}, err
 	}

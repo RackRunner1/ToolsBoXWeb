@@ -1,4 +1,3 @@
-# Example file: adjust before using it on the server.
 [Unit]
 Description=TBXM
 After=network.target
@@ -6,15 +5,17 @@ After=network.target
 [Service]
 Type=simple
 ExecStart=/opt/tbxm/server
+ExecReload=/bin/kill -TERM $MAINPID
 Environment=TBXM_HOST=127.0.0.1
 Environment=TBXM_PORT=8080
 Environment=TBXM_ROOT=/var/www/tbxm
 Environment=TBXM_ALLOW_WELL_KNOWN=true
 Environment=TBXM_ALLOW_DOTFILES=
 Environment=TBXM_COMPRESSION=true
+Environment=TBXM_MAINTENANCE=false
 User=www-data
 Group=www-data
-Restart=on-failure
+Restart=always
 RestartSec=2
 NoNewPrivileges=true
 ProtectSystem=strict
