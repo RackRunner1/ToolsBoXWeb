@@ -56,15 +56,13 @@ a built-in default page.
 When `TBXM_MAINTENANCE=true`, every request receives a `503 Service Unavailable`
 page with a `Retry-After` header, regardless of the requested path or method.
 The page is built into the server binary. Configuration is read at startup, so
-with systemd apply changes to `tbxm.service` with:
+after changing `tbxm.service`, apply it with:
 
 ```sh
-sudo systemctl reload tbxm
+sudo systemctl restart tbxm
 ```
 
-The unit's `ExecReload` stops the process gracefully and `Restart=always` starts
-it again, which re-reads the environment. Set `TBXM_MAINTENANCE=false` and
-reload again to bring the site back.
+Set `TBXM_MAINTENANCE=false` and restart again to bring the site back.
 
 Any path segment starting with a `.` returns 404, except names listed in
 `TBXM_ALLOW_DOTFILES` and `.well-known` (unless disabled). `.git` and `.env`

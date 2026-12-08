@@ -5,7 +5,6 @@ After=network.target
 [Service]
 Type=simple
 ExecStart=/opt/tbxm/server
-ExecReload=/bin/kill -TERM $MAINPID
 Environment=TBXM_HOST=127.0.0.1
 Environment=TBXM_PORT=8080
 Environment=TBXM_ROOT=/var/www/tbxm
@@ -15,7 +14,7 @@ Environment=TBXM_COMPRESSION=true
 Environment=TBXM_MAINTENANCE=false
 User=www-data
 Group=www-data
-Restart=always
+Restart=on-failure
 RestartSec=2
 NoNewPrivileges=true
 ProtectSystem=strict
