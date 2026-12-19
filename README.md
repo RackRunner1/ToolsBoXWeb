@@ -94,10 +94,15 @@ go build ./cmd/tbxm
 ```
 
 The CI workflow runs tests and `go vet` for pushes and pull requests. Releases
-are built manually through the GitHub Actions workflow dispatch interface. Each
-release receives a UTC `YYYY.MM.DD` tag and a categorized changelog generated
-from commits since the previous tag. Only one release can be published per UTC
-day because the date is the complete tag.
+are created manually by running the `Create Release` workflow and providing a
+release name, a tag (for example `v1.0.0` or `v1.0.0-beta.1`), and whether it is
+a pre-release. The workflow creates the tag on the selected commit and
+generates a categorized changelog.
+
+For a pre-release, the changelog covers all commits since the latest release
+(pre-release or stable). For a stable release, it covers all commits since the
+latest stable release, including changes that shipped in pre-releases in
+between.
 
 ## Source layout
 
