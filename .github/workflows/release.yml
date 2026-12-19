@@ -141,16 +141,8 @@ jobs:
           OTHER_FILE="$(mktemp)"
           trap 'rm -f "$OUTPUT_FILE" "$FIX_FILE" "$FEAT_FILE" "$REFACTOR_FILE" "$PERF_FILE" "$STYLE_FILE" "$CHORE_FILE" "$DOCS_FILE" "$CI_FILE" "$TEST_FILE" "$OTHER_FILE"' EXIT
 
-          DOWNLOAD_BASE="https://github.com/${REPOSITORY}/releases/download/${RELEASE_TAG}"
-
           {
             echo "# 🪟 Build Name: ${RELEASE_NAME}"
-            echo
-            echo "## ⏬ Download"
-            echo
-            echo "| File | Description |"
-            echo "| --- | --- |"
-            echo "| [server](${DOWNLOAD_BASE}/server) | ToolsBoXWeb server binary |"
             echo
             echo "## 🌟 What's Changed"
             echo
