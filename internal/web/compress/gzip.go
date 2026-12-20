@@ -3,6 +3,7 @@ package compress
 import (
 	"compress/gzip"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -17,7 +18,7 @@ var compressibleTypes = map[string]bool{
 func Gzip(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept-Encoding")
-		if !acceptsGzip(r) || r.Method == http.MethodHead || r.Header.Get("Range") != "" {
+		if !AcceptsGzip(r) || r.Method == http.MethodHead || r.Header.Get("Range") != "" {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -27,10 +28,25 @@ func Gzip(next http.Handler) http.Handler {
 	})
 }
 
-func acceptsGzip(r *http.Request) bool {
+// AcceptsGzip reports whether the request accepts a gzip-encoded response.
+func AcceptsGzip(r *http.Request) bool {
 	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
 		name, params, _ := strings.Cut(strings.TrimSpace(part), ";")
-		if strings.EqualFold(strings.TrimSpace(name), "gzip") && !strings.Contains(strings.ReplaceAll(params, " ", ""), "q=0") {
+		name = strings.ToLower(strings.TrimSpace(name))
+		if name != "gzip" && name != "x-gzip" {
+			continue
+		}
+		q := 1.0
+		for _, param := range strings.Split(params, ";") {
+			key, value, ok := strings.Cut(strings.TrimSpace(param), "=")
+			if !ok || !strings.EqualFold(strings.TrimSpace(key), "q") {
+				continue
+			}
+			if parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64); err == nil {
+				q = parsed
+			}
+		}
+		if q > 0 {
 			return true
 		}
 	}
@@ -80,6 +96,11 @@ func compressible(h http.Header, status int) bool {
 		return false
 	}
 	mediaType, _, _ := strings.Cut(h.Get("Content-Type"), ";")
+	return CompressibleType(mediaType)
+}
+
+// CompressibleType reports whether a media type can be gzip-compressed.
+func CompressibleType(mediaType string) bool {
 	mediaType = strings.ToLower(strings.TrimSpace(mediaType))
 	return strings.HasPrefix(mediaType, "text/") || compressibleTypes[mediaType]
 }

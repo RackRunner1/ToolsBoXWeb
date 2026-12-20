@@ -18,7 +18,7 @@ func NewHandler(cfg config.Config) http.Handler {
 		allowedDotfiles = append(allowedDotfiles, ".well-known")
 	}
 
-	handler := files.NewHandler(cfg.Root)
+	handler := files.NewHandler(cfg.Root, cfg.Compression)
 	handler = cache.Middleware(handler)
 	if cfg.Compression {
 		handler = compress.Gzip(handler)

@@ -77,6 +77,11 @@ are added by the server. TLS and HSTS are intentionally left to a TLS-terminatin
 reverse proxy, which should also redirect HTTP to HTTPS and set HSTS once HTTPS
 is permanently enabled for the domain.
 
+Static files up to 1 MiB are cached in memory together with their gzip-compressed
+version (up to 32 MiB total); larger files are streamed from disk. A cache entry
+is invalidated when the file's modification time or size changes, so edits are
+served on the next request.
+
 ## Logging and privacy
 
 The server does **not** log HTTP requests, URLs, client IP addresses, user
