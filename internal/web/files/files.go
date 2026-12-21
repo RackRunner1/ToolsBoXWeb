@@ -61,7 +61,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		urlPath = "/"
 	}
 
-	fsPath := filepath.Join(h.root, filepath.FromSlash(path.Clean("/"+urlPath)))
+	fsPath := filepath.Join(h.root, filepath.Clean("/"+urlPath))
 	info, err := os.Stat(fsPath)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {

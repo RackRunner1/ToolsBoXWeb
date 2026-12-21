@@ -2,6 +2,8 @@ package web
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -56,6 +58,28 @@ func TestHardBlockedPathsCannotBeAllowed(t *testing.T) {
 	for _, target := range []string{"/.env", "/.git/config"} {
 		if got := request(t, handler, target); got.Code != http.StatusNotFound {
 			t.Errorf("GET %s = %d; want 404", target, got.Code)
+		}
+	}
+}
+
+func TestPathTraversalCannotEscapeRoot(t *testing.T) {
+	cfg := testConfig(t)
+	outside := filepath.Join(filepath.Dir(cfg.Root), "outside.txt")
+	if err := os.WriteFile(outside, []byte("outside root"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Remove(outside) })
+
+	handler := NewHandler(cfg)
+	for _, target := range []string{
+		"/../outside.txt",
+		"/../../outside.txt",
+		"/..%2foutside.txt",
+		"/docs/../../outside.txt",
+	} {
+		got := request(t, handler, target)
+		if got.Code == http.StatusOK || strings.Contains(got.Body.String(), "outside root") {
+			t.Errorf("GET %s = %d %q; leaked file outside root", target, got.Code, got.Body.String())
 		}
 	}
 }

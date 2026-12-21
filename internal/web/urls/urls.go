@@ -34,10 +34,10 @@ func Clean(root string, next http.Handler) http.Handler {
 			return
 		}
 
-		fp := filepath.Join(root, filepath.FromSlash(path.Clean(p)))
+		fp := filepath.Join(root, filepath.Clean("/"+p))
 		if _, err := os.Stat(fp); errors.Is(err, fs.ErrNotExist) {
 			if info, err := os.Stat(fp + ".html"); err == nil && info.Mode().IsRegular() {
-				r.URL.Path = path.Clean(p) + ".html"
+				r.URL.Path = path.Clean("/"+p) + ".html"
 				r.URL.RawPath = ""
 			}
 		}
