@@ -13,8 +13,7 @@ type Config struct {
 	Port string
 	Root string
 
-	AllowWellKnown bool
-	AllowDotfiles  []string
+	AllowDotfiles []string
 
 	Compression bool
 
@@ -33,10 +32,6 @@ func Load() (Config, error) {
 		return Config{}, errors.New("TBXM_ROOT must point to an existing directory")
 	}
 
-	cfg.AllowWellKnown, err = boolOrDefault("TBXM_ALLOW_WELL_KNOWN", true)
-	if err != nil {
-		return Config{}, err
-	}
 	cfg.AllowDotfiles, err = dotfilesFromEnv("TBXM_ALLOW_DOTFILES")
 	if err != nil {
 		return Config{}, err

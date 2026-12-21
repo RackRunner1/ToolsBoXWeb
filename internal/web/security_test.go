@@ -40,16 +40,6 @@ func TestDotfilesAllowList(t *testing.T) {
 	}
 }
 
-func TestWellKnownCanBeDisabled(t *testing.T) {
-	cfg := testConfig(t)
-	cfg.AllowWellKnown = false
-	handler := NewHandler(cfg)
-
-	if got := request(t, handler, "/.well-known/security.txt"); got.Code != http.StatusNotFound {
-		t.Errorf("GET /.well-known/security.txt = %d; want 404", got.Code)
-	}
-}
-
 func TestHardBlockedPathsCannotBeAllowed(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.AllowDotfiles = []string{".env", ".git"}

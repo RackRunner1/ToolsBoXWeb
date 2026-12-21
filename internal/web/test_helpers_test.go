@@ -41,7 +41,7 @@ func makeSite(t *testing.T) string {
 
 func testConfig(t *testing.T) config.Config {
 	t.Helper()
-	return config.Config{Root: makeSite(t), AllowWellKnown: true}
+	return config.Config{Root: makeSite(t)}
 }
 
 func request(t *testing.T, handler http.Handler, target string) *httptest.ResponseRecorder {
