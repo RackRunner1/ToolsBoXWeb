@@ -2,8 +2,17 @@ package config
 
 import "testing"
 
-func TestLoadMaintenance(t *testing.T) {
+func setRequiredEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("TBXM_HOST", "127.0.0.1")
+	t.Setenv("TBXM_PORT", "8080")
 	t.Setenv("TBXM_ROOT", t.TempDir())
+	t.Setenv("TBXM_COMPRESSION", "true")
+	t.Setenv("TBXM_MAINTENANCE", "false")
+}
+
+func TestLoadMaintenance(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("TBXM_MAINTENANCE", "true")
 
 	cfg, err := Load()
@@ -15,9 +24,8 @@ func TestLoadMaintenance(t *testing.T) {
 	}
 }
 
-func TestLoadMaintenanceDefaultsToFalse(t *testing.T) {
-	t.Setenv("TBXM_ROOT", t.TempDir())
-	t.Setenv("TBXM_MAINTENANCE", "")
+func TestLoadMaintenanceFalse(t *testing.T) {
+	setRequiredEnv(t)
 
 	cfg, err := Load()
 	if err != nil {
@@ -29,10 +37,36 @@ func TestLoadMaintenanceDefaultsToFalse(t *testing.T) {
 }
 
 func TestLoadMaintenanceRejectsInvalidValue(t *testing.T) {
-	t.Setenv("TBXM_ROOT", t.TempDir())
+	setRequiredEnv(t)
 	t.Setenv("TBXM_MAINTENANCE", "yes")
 
 	if _, err := Load(); err == nil {
 		t.Error("Load() succeeded; want an error for an invalid boolean")
+	}
+}
+
+func TestLoadRequiresVariablesExceptAllowDotfiles(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("TBXM_ALLOW_DOTFILES", "")
+
+	if _, err := Load(); err != nil {
+		t.Errorf("Load() with empty TBXM_ALLOW_DOTFILES = %v; want success", err)
+	}
+
+	for _, key := range []string{
+		"TBXM_HOST",
+		"TBXM_PORT",
+		"TBXM_ROOT",
+		"TBXM_COMPRESSION",
+		"TBXM_MAINTENANCE",
+	} {
+		t.Run(key, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv(key, "")
+
+			if _, err := Load(); err == nil {
+				t.Errorf("Load() without %s succeeded; want an error", key)
+			}
+		})
 	}
 }

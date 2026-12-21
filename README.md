@@ -31,19 +31,22 @@ www.tbxm.org {
 ## Run
 
 ```sh
-TBXM_HOST=127.0.0.1 TBXM_PORT=8080 TBXM_ROOT=/var/www/tbxm go run ./cmd/tbxm
+TBXM_HOST=127.0.0.1 TBXM_PORT=8080 TBXM_ROOT=/var/www/tbxm TBXM_COMPRESSION=true TBXM_MAINTENANCE=false go run ./cmd/tbxm
 ```
 
 Configuration:
 
-| Variable | Default | Description |
+| Variable | Required | Description |
 | --- | --- | --- |
-| `TBXM_HOST` | `0.0.0.0` | Address to bind to |
-| `TBXM_PORT` | `8080` | TCP port |
-| `TBXM_ROOT` | `/var/www/tbxm` | Existing directory containing the site |
-| `TBXM_ALLOW_DOTFILES` | empty | Comma-separated dot-prefixed names to serve, e.g. `.nojekyll,.htaccess` |
-| `TBXM_COMPRESSION` | `true` | Gzip text responses (HTML, CSS, JavaScript, JSON, SVG) for clients that accept it |
-| `TBXM_MAINTENANCE` | `false` | Serve a `503` maintenance page for every request |
+| `TBXM_HOST` | yes | Address to bind to |
+| `TBXM_PORT` | yes | TCP port |
+| `TBXM_ROOT` | yes | Existing directory containing the site |
+| `TBXM_ALLOW_DOTFILES` | no | Comma-separated dot-prefixed names to serve, e.g. `.nojekyll,.htaccess` (defaults to empty) |
+| `TBXM_COMPRESSION` | yes | Gzip text responses (HTML, CSS, JavaScript, JSON, SVG) for clients that accept it (`true` or `false`) |
+| `TBXM_MAINTENANCE` | yes | Serve a `503` maintenance page for every request (`true` or `false`) |
+
+The server refuses to start if any required variable is missing or empty,
+except `TBXM_ALLOW_DOTFILES`, which is optional.
 
 Place an `index.html` in each directory intended to be served. Directories
 without one return 404 rather than exposing a file listing.

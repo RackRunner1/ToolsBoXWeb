@@ -21,10 +21,17 @@ type Config struct {
 }
 
 func Load() (Config, error) {
-	cfg := Config{
-		Host: envOrDefault("TBXM_HOST", "0.0.0.0"),
-		Port: envOrDefault("TBXM_PORT", "8080"),
-		Root: envOrDefault("TBXM_ROOT", "/var/www/tbxm"),
+	cfg := Config{}
+
+	var err error
+	if cfg.Host, err = requiredEnv("TBXM_HOST"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Port, err = requiredEnv("TBXM_PORT"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Root, err = requiredEnv("TBXM_ROOT"); err != nil {
+		return Config{}, err
 	}
 
 	info, err := os.Stat(cfg.Root)
@@ -36,28 +43,27 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	cfg.Compression, err = boolOrDefault("TBXM_COMPRESSION", true)
-	if err != nil {
+	if cfg.Compression, err = requiredBool("TBXM_COMPRESSION"); err != nil {
 		return Config{}, err
 	}
-	cfg.Maintenance, err = boolOrDefault("TBXM_MAINTENANCE", false)
-	if err != nil {
+	if cfg.Maintenance, err = requiredBool("TBXM_MAINTENANCE"); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
 }
 
-func envOrDefault(key, fallback string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return fallback
-}
-
-func boolOrDefault(key string, fallback bool) (bool, error) {
+func requiredEnv(key string) (string, error) {
 	value := os.Getenv(key)
 	if value == "" {
-		return fallback, nil
+		return "", fmt.Errorf("%s must be set", key)
+	}
+	return value, nil
+}
+
+func requiredBool(key string) (bool, error) {
+	value, err := requiredEnv(key)
+	if err != nil {
+		return false, err
 	}
 	parsed, err := strconv.ParseBool(value)
 	if err != nil {

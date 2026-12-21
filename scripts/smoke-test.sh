@@ -40,7 +40,7 @@ fail() {
 }
 
 start_server() {
-  env TBXM_HOST=127.0.0.1 TBXM_PORT="$port" TBXM_ROOT="$site" "$@" "$binary" >"$work/server.log" 2>&1 &
+  env TBXM_HOST=127.0.0.1 TBXM_PORT="$port" TBXM_ROOT="$site" TBXM_COMPRESSION=true TBXM_MAINTENANCE=false "$@" "$binary" >"$work/server.log" 2>&1 &
   pid=$!
   base="http://127.0.0.1:${port}"
   for _ in $(seq 1 100); do
