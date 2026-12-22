@@ -123,3 +123,7 @@ between.
 - `internal/web/maintenance`: maintenance page and its embedded default.
 - `internal/web/cache`: HTTP cache policy.
 - `internal/web/*_test.go`: integration tests grouped by web feature.
+
+## License
+
+Released into the public domain under the [Unlicense](LICENSE).
