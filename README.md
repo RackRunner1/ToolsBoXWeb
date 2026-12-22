@@ -16,22 +16,22 @@ limited in features to stay fast and simple.
 For production use, it is recommended to:
 
 - bind the server to `127.0.0.1` on a port other than 80 or 443 (the
-  `tbxm.service` file uses `127.0.0.1:8080`);
+  `tbxm.service` file uses `127.0.0.1:8000`);
 - put [Caddy](https://caddyserver.com) in front as a reverse proxy to
-  `127.0.0.1:8080`, to handle HTTPS, the HTTP-to-HTTPS redirect, and HSTS.
+  `127.0.0.1:8000`, to handle HTTPS, the HTTP-to-HTTPS redirect, and HSTS.
 
 Example `Caddyfile`:
 
 ```
 www.tbxm.org {
-    reverse_proxy 127.0.0.1:8080
+    reverse_proxy 127.0.0.1:8000
 }
 ```
 
 ## Run
 
 ```sh
-TBXM_HOST=127.0.0.1 TBXM_PORT=8080 TBXM_ROOT=/var/www/tbxm TBXM_COMPRESSION=true TBXM_MAINTENANCE=false go run ./cmd/tbxm
+TBXM_HOST=127.0.0.1 TBXM_PORT=8000 TBXM_ROOT=/var/www/tbxm TBXM_COMPRESSION=true TBXM_MAINTENANCE=false go run ./cmd/tbxm
 ```
 
 Configuration:
