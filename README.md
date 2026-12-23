@@ -92,6 +92,18 @@ shutdown, and operational errors. A reverse proxy or hosting platform may have
 its own access logs; disable those separately if visitor-level logging is not
 desired.
 
+## Getting help and contributing
+
+| Topic | Where |
+| --- | --- |
+| Ideas | [GitHub Discussions](https://github.com/RackRunner1/ToolsBoXMachine/discussions) on `RackRunner1/ToolsBoXMachine` |
+| Help and other questions | [GitHub Discussions](https://github.com/RackRunner1/ToolsBoXMachine/discussions) on `RackRunner1/ToolsBoXMachine` |
+| Bugs | [Issues](https://github.com/RackRunner1/ToolsBoXWeb/issues) on `RackRunner1/ToolsBoXWeb` |
+| Fixes and features | [Pull requests](https://github.com/RackRunner1/ToolsBoXWeb/pulls) on `RackRunner1/ToolsBoXWeb` |
+| Security reports | Email [rackrunner@proton.me](mailto:rackrunner@proton.me) or use the [Security tab](https://github.com/RackRunner1/ToolsBoXWeb/security) of `RackRunner1/ToolsBoXWeb` |
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
 ## Development
 
 ```sh
