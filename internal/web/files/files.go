@@ -3,6 +3,7 @@ package files
 import (
 	"bytes"
 	"compress/gzip"
+	"container/list"
 	_ "embed"
 	"errors"
 	"io"
@@ -27,31 +28,41 @@ const (
 	// Files larger than this are streamed from disk instead of cached in memory.
 	maxCachedFileSize = 1 << 20
 	// Upper bound for the total memory used by the file cache.
-	maxCacheBytes = 32 << 20
+	defaultMaxCacheBytes = 32 << 20
 )
 
 type cacheEntry struct {
+	key     string
 	modTime time.Time
 	size    int64
 	data    []byte
 	gzip    []byte
 	bytes   int64
+	element *list.Element
 }
 
 type handler struct {
-	root        string
-	compression bool
+	root          string
+	compression   bool
+	maxCacheBytes int64
 
-	mu         sync.RWMutex
+	mu         sync.Mutex
 	entries    map[string]*cacheEntry
+	lru        *list.List
 	totalBytes int64
 }
 
 func NewHandler(root string, compression bool) http.Handler {
+	return newHandler(root, compression, defaultMaxCacheBytes)
+}
+
+func newHandler(root string, compression bool, maxCacheBytes int64) *handler {
 	return &handler{
-		root:        root,
-		compression: compression,
-		entries:     make(map[string]*cacheEntry),
+		root:          root,
+		compression:   compression,
+		maxCacheBytes: maxCacheBytes,
+		entries:       make(map[string]*cacheEntry),
+		lru:           list.New(),
 	}
 }
 
@@ -129,7 +140,7 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath strin
 	}
 	if liveInfo.Size() > maxCachedFileSize {
 		h.remove(fsPath)
-		http.ServeContent(w, r, liveInfo.Name(), liveInfo.ModTime(), f)
+		serveDiskFile(w, r, liveInfo, f)
 		return
 	}
 
@@ -144,7 +155,7 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath strin
 			serveFileError(w, err)
 			return
 		}
-		http.ServeContent(w, r, liveInfo.Name(), liveInfo.ModTime(), f)
+		serveDiskFile(w, r, liveInfo, f)
 		return
 	}
 
@@ -166,58 +177,77 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath strin
 }
 
 func (h *handler) lookup(fsPath string, info os.FileInfo) *cacheEntry {
-	h.mu.RLock()
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	entry := h.entries[fsPath]
-	h.mu.RUnlock()
 	if entry == nil {
 		return nil
 	}
 	if !entry.modTime.Equal(info.ModTime()) || entry.size != info.Size() {
-		h.removeIfSame(fsPath, entry)
+		h.removeLocked(fsPath)
 		return nil
 	}
+	h.lru.MoveToFront(entry.element)
 	return entry
 }
 
 func (h *handler) store(fsPath string, entry *cacheEntry) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if old, ok := h.entries[fsPath]; ok {
-		h.totalBytes -= old.bytes
-		delete(h.entries, fsPath)
-	}
-	if entry.bytes > maxCacheBytes || h.totalBytes+entry.bytes > maxCacheBytes {
+	h.removeLocked(fsPath)
+	if entry.bytes > h.maxCacheBytes {
 		return
 	}
+	for h.totalBytes+entry.bytes > h.maxCacheBytes && h.lru.Len() > 0 {
+		oldest := h.lru.Back()
+		victim := oldest.Value.(*cacheEntry)
+		h.lru.Remove(oldest)
+		victim.element = nil
+		delete(h.entries, victim.key)
+		h.totalBytes -= victim.bytes
+	}
+	entry.key = fsPath
+	entry.element = h.lru.PushFront(entry)
 	h.entries[fsPath] = entry
 	h.totalBytes += entry.bytes
 }
 
 func (h *handler) remove(fsPath string) {
 	h.mu.Lock()
-	if old, ok := h.entries[fsPath]; ok {
-		h.totalBytes -= old.bytes
-		delete(h.entries, fsPath)
-	}
+	h.removeLocked(fsPath)
 	h.mu.Unlock()
 }
 
-func (h *handler) removeIfSame(fsPath string, entry *cacheEntry) {
-	h.mu.Lock()
-	if h.entries[fsPath] == entry {
-		h.totalBytes -= entry.bytes
-		delete(h.entries, fsPath)
+func (h *handler) removeLocked(fsPath string) {
+	entry, ok := h.entries[fsPath]
+	if !ok {
+		return
 	}
-	h.mu.Unlock()
+	delete(h.entries, fsPath)
+	if entry.element != nil {
+		h.lru.Remove(entry.element)
+		entry.element = nil
+	}
+	h.totalBytes -= entry.bytes
 }
 
 func (h *handler) writeEntry(w http.ResponseWriter, r *http.Request, name string, entry *cacheEntry) {
+	w.Header().Set("Etag", etagFor(entry.modTime, entry.size))
 	content := entry.data
 	if entry.gzip != nil && r.Header.Get("Range") == "" && compress.AcceptsGzip(r) {
 		w.Header().Set("Content-Encoding", "gzip")
 		content = entry.gzip
 	}
 	http.ServeContent(w, r, name, entry.modTime, bytes.NewReader(content))
+}
+
+func serveDiskFile(w http.ResponseWriter, r *http.Request, info os.FileInfo, f *os.File) {
+	w.Header().Set("Etag", etagFor(info.ModTime(), info.Size()))
+	http.ServeContent(w, r, info.Name(), info.ModTime(), f)
+}
+
+func etagFor(modTime time.Time, size int64) string {
+	return `W/"` + strconv.FormatInt(modTime.UnixNano(), 16) + "-" + strconv.FormatInt(size, 16) + `"`
 }
 
 func (h *handler) serveNotFound(w http.ResponseWriter, r *http.Request) {
