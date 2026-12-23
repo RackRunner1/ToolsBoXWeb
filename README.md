@@ -39,14 +39,15 @@ Configuration:
 | Variable | Required | Description |
 | --- | --- | --- |
 | `TBXM_HOST` | yes | Address to bind to |
-| `TBXM_PORT` | yes | TCP port |
+| `TBXM_PORT` | yes | TCP port (integer from 1 to 65535) |
 | `TBXM_ROOT` | yes | Existing directory containing the site |
 | `TBXM_ALLOW_DOTFILES` | no | Comma-separated dot-prefixed names to serve, e.g. `.nojekyll,.htaccess` (defaults to empty) |
 | `TBXM_COMPRESSION` | yes | Gzip text responses (HTML, CSS, JavaScript, JSON, SVG) for clients that accept it (`true` or `false`) |
 | `TBXM_MAINTENANCE` | yes | Serve a `503` maintenance page for every request (`true` or `false`) |
 
-The server refuses to start if any required variable is missing or empty,
-except `TBXM_ALLOW_DOTFILES`, which is optional.
+The server refuses to start if any required variable is missing or empty, or
+if `TBXM_PORT` is not a valid port, except `TBXM_ALLOW_DOTFILES`, which is
+optional.
 
 Place an `index.html` in each directory intended to be served. Directories
 without one return 404 rather than exposing a file listing.

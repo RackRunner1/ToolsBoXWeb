@@ -45,6 +45,36 @@ func TestLoadMaintenanceRejectsInvalidValue(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsInvalidPort(t *testing.T) {
+	for _, value := range []string{"0", "65536", "-1", "abc", "80a", " 80", "+80"} {
+		t.Run(value, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv("TBXM_PORT", value)
+
+			if _, err := Load(); err == nil {
+				t.Errorf("Load() with TBXM_PORT=%q succeeded; want an error", value)
+			}
+		})
+	}
+}
+
+func TestLoadAcceptsValidPorts(t *testing.T) {
+	for _, value := range []string{"1", "8000", "65535"} {
+		t.Run(value, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv("TBXM_PORT", value)
+
+			cfg, err := Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Port != value {
+				t.Errorf("Port = %q; want %q", cfg.Port, value)
+			}
+		})
+	}
+}
+
 func TestLoadRequiresVariablesExceptAllowDotfiles(t *testing.T) {
 	setRequiredEnv(t)
 	t.Setenv("TBXM_ALLOW_DOTFILES", "")

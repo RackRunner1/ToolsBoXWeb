@@ -30,6 +30,11 @@ func Load() (Config, error) {
 	if cfg.Port, err = requiredEnv("TBXM_PORT"); err != nil {
 		return Config{}, err
 	}
+	port, err := strconv.ParseUint(cfg.Port, 10, 16)
+	if err != nil || port == 0 {
+		return Config{}, errors.New("TBXM_PORT must be an integer between 1 and 65535")
+	}
+	cfg.Port = strconv.FormatUint(port, 10)
 	if cfg.Root, err = requiredEnv("TBXM_ROOT"); err != nil {
 		return Config{}, err
 	}
