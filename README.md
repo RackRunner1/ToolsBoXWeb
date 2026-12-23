@@ -124,6 +124,10 @@ between.
 - `internal/web/cache`: HTTP cache policy.
 - `internal/web/*_test.go`: integration tests grouped by web feature.
 
+## Code of Conduct
+
+This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md), version 2.1.
+
 ## License
 
 Released into the public domain under the [Unlicense](LICENSE).
