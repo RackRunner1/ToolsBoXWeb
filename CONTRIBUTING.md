@@ -36,7 +36,7 @@ Do not open a public issue for security vulnerabilities.
 
 Report them privately using either of these channels:
 
-- email: [rackrunner@proton.me](mailto:rackrunner@proton.me);
+- email: [security@tbxm.org](mailto:security@tbxm.org);
 - GitHub private vulnerability reporting / Security Advisories for this
   repository.
 

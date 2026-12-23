@@ -100,7 +100,7 @@ desired.
 | Help and other questions | [GitHub Discussions](https://github.com/RackRunner1/ToolsBoXMachine/discussions) on `RackRunner1/ToolsBoXMachine` |
 | Bugs | [Issues](https://github.com/RackRunner1/ToolsBoXWeb/issues) on `RackRunner1/ToolsBoXWeb` |
 | Fixes and features | [Pull requests](https://github.com/RackRunner1/ToolsBoXWeb/pulls) on `RackRunner1/ToolsBoXWeb` |
-| Security reports | Email [rackrunner@proton.me](mailto:rackrunner@proton.me) or use the [Security tab](https://github.com/RackRunner1/ToolsBoXWeb/security) of `RackRunner1/ToolsBoXWeb` |
+| Security reports | Email [security@tbxm.org](mailto:security@tbxm.org) or use the [Security tab](https://github.com/RackRunner1/ToolsBoXWeb/security) of `RackRunner1/ToolsBoXWeb` |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
