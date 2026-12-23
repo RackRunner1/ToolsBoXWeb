@@ -213,7 +213,7 @@ func (h *handler) removeIfSame(fsPath string, entry *cacheEntry) {
 
 func (h *handler) writeEntry(w http.ResponseWriter, r *http.Request, name string, entry *cacheEntry) {
 	content := entry.data
-	if entry.gzip != nil && r.Method != http.MethodHead && r.Header.Get("Range") == "" && compress.AcceptsGzip(r) {
+	if entry.gzip != nil && r.Header.Get("Range") == "" && compress.AcceptsGzip(r) {
 		w.Header().Set("Content-Encoding", "gzip")
 		content = entry.gzip
 	}

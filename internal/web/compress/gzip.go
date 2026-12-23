@@ -18,11 +18,16 @@ var compressibleTypes = map[string]bool{
 func Gzip(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept-Encoding")
-		if !AcceptsGzip(r) || r.Method == http.MethodHead || r.Header.Get("Range") != "" {
+		if !AcceptsGzip(r) || r.Header.Get("Range") != "" {
 			next.ServeHTTP(w, r)
 			return
 		}
-		gw := &gzipWriter{ResponseWriter: w}
+		base := w
+		if r.Method == http.MethodHead {
+			// Keep the same headers as a GET but never send a body.
+			base = headResponseWriter{w}
+		}
+		gw := &gzipWriter{ResponseWriter: base}
 		next.ServeHTTP(gw, r)
 		gw.close()
 	})
@@ -51,6 +56,14 @@ func AcceptsGzip(r *http.Request) bool {
 		}
 	}
 	return false
+}
+
+type headResponseWriter struct {
+	http.ResponseWriter
+}
+
+func (w headResponseWriter) Write(p []byte) (int, error) {
+	return len(p), nil
 }
 
 type gzipWriter struct {

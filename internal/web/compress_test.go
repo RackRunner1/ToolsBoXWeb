@@ -91,6 +91,42 @@ func TestGzipSkipsNonTextAndRangeRequests(t *testing.T) {
 	}
 }
 
+func TestHeadMatchesGetGzipHeaders(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Compression = true
+	handler := NewHandler(cfg)
+
+	large := bytes.Repeat([]byte("compressible text "), 1<<17)
+	if err := os.WriteFile(filepath.Join(cfg.Root, "large.txt"), large, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	headers := map[string]string{"Accept-Encoding": "gzip"}
+	for _, target := range []string{"/assets/site.css", "/large.txt"} {
+		get := getWithHeaders(t, handler, target, headers)
+
+		headReq := httptest.NewRequest(http.MethodHead, target, nil)
+		headReq.Header.Set("Accept-Encoding", "gzip")
+		head := httptest.NewRecorder()
+		handler.ServeHTTP(head, headReq)
+
+		if get.Code != http.StatusOK || head.Code != http.StatusOK {
+			t.Errorf("%s GET = %d, HEAD = %d; want 200", target, get.Code, head.Code)
+		}
+		if enc := get.Header().Get("Content-Encoding"); enc != "gzip" {
+			t.Errorf("%s GET Content-Encoding = %q; want gzip", target, enc)
+		}
+		for _, name := range []string{"Content-Encoding", "Content-Type", "Cache-Control", "Vary", "Last-Modified"} {
+			if got, want := head.Header().Get(name), get.Header().Get(name); got != want {
+				t.Errorf("%s HEAD %s = %q; want %q", target, name, got, want)
+			}
+		}
+		if head.Body.Len() != 0 {
+			t.Errorf("%s HEAD body length = %d; want 0", target, head.Body.Len())
+		}
+	}
+}
+
 func TestGzipDisabled(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Compression = false
