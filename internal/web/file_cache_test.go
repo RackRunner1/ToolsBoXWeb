@@ -1,8 +1,10 @@
 package web
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -57,6 +59,31 @@ func TestFileCacheInvalidatesWhenModTimeChanges(t *testing.T) {
 
 	if got := request(t, handler, "/"); got.Body.String() != "HOME PAGE" {
 		t.Errorf("GET / after mtime-only change = %q; want updated content", got.Body.String())
+	}
+}
+
+func TestCacheDoesNotBypassRemovedReadPermission(t *testing.T) {
+	cfg := testConfig(t)
+	handler := NewHandler(cfg)
+	file := filepath.Join(cfg.Root, "assets", "site.css")
+
+	if got := request(t, handler, "/assets/site.css"); got.Code != http.StatusOK {
+		t.Fatalf("first GET /assets/site.css = %d; want 200", got.Code)
+	}
+	if err := os.Chmod(file, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(file, 0o644) })
+	if os.Geteuid() == 0 {
+		t.Skip("root can read files regardless of mode bits")
+	}
+
+	got := request(t, handler, "/assets/site.css")
+	if got.Code != http.StatusForbidden {
+		t.Errorf("GET /assets/site.css after chmod 000 = %d; want 403", got.Code)
+	}
+	if strings.Contains(got.Body.String(), "body { color: black }") {
+		t.Error("GET /assets/site.css served cached content after permissions were removed")
 	}
 }
 

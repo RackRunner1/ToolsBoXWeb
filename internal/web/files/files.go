@@ -37,6 +37,7 @@ type cacheEntry struct {
 	key     string
 	modTime time.Time
 	size    int64
+	mode    fs.FileMode
 	data    []byte
 	gzip    []byte
 	bytes   int64
@@ -178,21 +179,12 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	fsPath := filepath.Join(h.root, filepath.FromSlash(resolvedRel))
-	h.serveFile(w, r, fsPath, resolvedRel, info)
+	h.serveFile(w, r, fsPath, resolvedRel)
 }
 
-func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath, resolvedRel string, info os.FileInfo) {
-	if info.Size() <= maxCachedFileSize {
-		// A cached entry stays valid only while both mtime and size match:
-		// if either one changes, the entry is invalidated.
-		if entry := h.lookup(fsPath, info); entry != nil {
-			h.writeEntry(w, r, info.Name(), entry)
-			return
-		}
-	} else {
-		h.remove(fsPath)
-	}
-
+func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath, resolvedRel string) {
+	// Always reopen the file so permission changes are enforced before a
+	// cached entry can be served.
 	f, err := h.rootFS.Open(resolvedRel)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -214,6 +206,18 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath, reso
 		h.serveNotFound(w, r)
 		return
 	}
+
+	if liveInfo.Size() <= maxCachedFileSize {
+		// A cached entry stays valid only while mtime, size and mode match:
+		// if any of them changes, the entry is invalidated.
+		if entry := h.lookup(fsPath, liveInfo); entry != nil {
+			h.writeEntry(w, r, liveInfo.Name(), entry)
+			return
+		}
+	} else {
+		h.remove(fsPath)
+	}
+
 	if liveInfo.Size() > maxCachedFileSize {
 		h.remove(fsPath)
 		serveDiskFile(w, r, liveInfo, f)
@@ -238,6 +242,7 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath, reso
 	entry := &cacheEntry{
 		modTime: liveInfo.ModTime(),
 		size:    int64(len(data)),
+		mode:    liveInfo.Mode(),
 		data:    data,
 		bytes:   int64(len(data)),
 	}
@@ -259,7 +264,7 @@ func (h *handler) lookup(fsPath string, info os.FileInfo) *cacheEntry {
 	if entry == nil {
 		return nil
 	}
-	if !entry.modTime.Equal(info.ModTime()) || entry.size != info.Size() {
+	if !entry.modTime.Equal(info.ModTime()) || entry.size != info.Size() || entry.mode != info.Mode() {
 		h.removeLocked(fsPath)
 		return nil
 	}

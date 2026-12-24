@@ -49,6 +49,40 @@ func TestCacheEvictsLeastRecentlyUsedEntry(t *testing.T) {
 	}
 }
 
+func TestCacheInvalidatesWhenModeChanges(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "a.txt")
+	if err := os.WriteFile(file, []byte("0123456789"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	h := newHandler(root, false, 1024)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/a.txt", nil)
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /a.txt = %d; want 200", rec.Code)
+	}
+
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.lookup(file, info) == nil {
+		t.Fatal("cache entry missing after first GET")
+	}
+	if err := os.Chmod(file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	info, err = os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.lookup(file, info) != nil {
+		t.Error("cache entry still valid after file mode changed")
+	}
+}
+
 func TestCacheSkipsFileLargerThanLimit(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "big.txt"), []byte("0123456789"), 0o644); err != nil {
