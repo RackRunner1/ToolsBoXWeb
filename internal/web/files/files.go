@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -351,10 +352,10 @@ func (h *handler) serveNotFound(w http.ResponseWriter, r *http.Request) {
 }
 
 func redirectToSlash(w http.ResponseWriter, r *http.Request) {
-	target := path.Base(r.URL.Path) + "/"
-	if r.URL.RawQuery != "" {
-		target += "?" + r.URL.RawQuery
-	}
+	target := (&url.URL{
+		Path:     path.Base(r.URL.Path) + "/",
+		RawQuery: r.URL.RawQuery,
+	}).String()
 	w.Header().Set("Location", target)
 	w.WriteHeader(http.StatusMovedPermanently)
 }

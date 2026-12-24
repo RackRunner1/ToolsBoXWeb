@@ -2,6 +2,8 @@ package web
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -34,6 +36,32 @@ func TestCleanURLsServeAndRedirect(t *testing.T) {
 		{path: "/index.html", location: "/"},
 		{path: "/docs/index.html", location: "/docs/"},
 		{path: "/fooindex.html", location: "/fooindex"},
+	} {
+		got := request(t, handler, tc.path)
+		if got.Code != http.StatusMovedPermanently || got.Header().Get("Location") != tc.location {
+			t.Errorf("GET %s = %d Location %q; want %d Location %q", tc.path, got.Code, got.Header().Get("Location"), http.StatusMovedPermanently, tc.location)
+		}
+	}
+}
+
+func TestDirectoryRedirectEscapesLocation(t *testing.T) {
+	cfg := testConfig(t)
+	for _, name := range []string{"q?mark", "hash#tag", `back\slash`, "space name"} {
+		if err := os.Mkdir(filepath.Join(cfg.Root, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler := NewHandler(cfg)
+
+	for _, tc := range []struct {
+		path     string
+		location string
+	}{
+		{path: "/q%3Fmark", location: "q%3Fmark/"},
+		{path: "/q%3Fmark?lang=fr", location: "q%3Fmark/?lang=fr"},
+		{path: "/hash%23tag", location: "hash%23tag/"},
+		{path: "/back%5Cslash", location: "back%5Cslash/"},
+		{path: "/space%20name", location: "space%20name/"},
 	} {
 		got := request(t, handler, tc.path)
 		if got.Code != http.StatusMovedPermanently || got.Header().Get("Location") != tc.location {
