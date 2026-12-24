@@ -21,21 +21,27 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      name: ${{ steps.inputs.outputs.name }}
+      tag: ${{ steps.inputs.outputs.tag }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -101,11 +107,40 @@ jobs:
       - name: Smoke test the release binary
         run: ./scripts/smoke-test.sh ./server
 
+      - name: Upload the release binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: server
+          path: server
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the release binary
+        uses: actions/download-artifact@v4
+        with:
+          name: server
+          path: .
+
+      - name: Make the release binary executable
+        run: chmod +x server
+
       - name: Generate the release notes
         id: notes
         env:
-          RELEASE_NAME: ${{ steps.inputs.outputs.name }}
-          RELEASE_TAG: ${{ steps.inputs.outputs.tag }}
+          RELEASE_NAME: ${{ needs.build.outputs.name }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
           REPOSITORY: ${{ github.repository }}
           PRERELEASE: ${{ inputs.prerelease }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -225,8 +260,8 @@ jobs:
       - name: Create the GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.inputs.outputs.tag }}
-          name: ${{ steps.inputs.outputs.name }}
+          tag_name: ${{ needs.build.outputs.tag }}
+          name: ${{ needs.build.outputs.name }}
           body: ${{ steps.notes.outputs.body }}
           prerelease: ${{ inputs.prerelease }}
           make_latest: ${{ inputs.prerelease && 'false' || 'true' }}
@@ -264,8 +299,8 @@ jobs:
       - name: Create the GitLab release
         env:
           GITLAB_TOKEN: ${{ secrets.TOKEN_GITLAB }}
-          TAG: ${{ steps.inputs.outputs.tag }}
-          RELEASE_NAME: ${{ steps.inputs.outputs.name }}
+          TAG: ${{ needs.build.outputs.tag }}
+          RELEASE_NAME: ${{ needs.build.outputs.name }}
           BODY: ${{ steps.notes.outputs.body }}
           REPOSITORY: ${{ github.repository }}
         run: |
