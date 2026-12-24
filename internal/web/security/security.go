@@ -5,6 +5,12 @@ import (
 	"strings"
 )
 
+func pathSegments(path string) []string {
+	return strings.FieldsFunc(path, func(r rune) bool {
+		return r == '/' || r == '\\'
+	})
+}
+
 func isGitSegment(segment string) bool {
 	return segment == ".git"
 }
@@ -25,7 +31,7 @@ func IsBlockedPath(path string, allowed []string) bool {
 	for _, name := range allowed {
 		allow[name] = true
 	}
-	for _, segment := range strings.Split(path, "/") {
+	for _, segment := range pathSegments(path) {
 		if isGitSegment(segment) || isEnvSegment(segment) || isDotfileSegment(segment, allow) {
 			return true
 		}
@@ -35,7 +41,7 @@ func IsBlockedPath(path string, allowed []string) bool {
 
 func HideGit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		for _, segment := range strings.Split(r.URL.Path, "/") {
+		for _, segment := range pathSegments(r.URL.Path) {
 			if isGitSegment(segment) {
 				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)
@@ -52,7 +58,7 @@ func HideDotfiles(next http.Handler, allowed []string) http.Handler {
 		allow[name] = true
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		for _, segment := range strings.Split(r.URL.Path, "/") {
+		for _, segment := range pathSegments(r.URL.Path) {
 			if isDotfileSegment(segment, allow) {
 				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)
@@ -77,7 +83,7 @@ func AllowMethods(next http.Handler) http.Handler {
 
 func HideEnv(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		for _, segment := range strings.Split(r.URL.Path, "/") {
+		for _, segment := range pathSegments(r.URL.Path) {
 			if isEnvSegment(segment) {
 				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)

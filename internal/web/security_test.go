@@ -52,6 +52,20 @@ func TestHardBlockedPathsCannotBeAllowed(t *testing.T) {
 	}
 }
 
+func TestBackslashPathSegmentsAreFiltered(t *testing.T) {
+	handler := NewHandler(testConfig(t))
+	for _, target := range []string{
+		"/assets%5c..%5c.env",
+		"/assets%5c..%5c.git%5cconfig",
+		"/assets%5c.DS_Store",
+	} {
+		got := request(t, handler, target)
+		if got.Code != http.StatusNotFound {
+			t.Errorf("GET %s = %d; want 404", target, got.Code)
+		}
+	}
+}
+
 func TestSymlinksCannotEscapeRootOrBypassFilters(t *testing.T) {
 	cfg := testConfig(t)
 	outsideDir := t.TempDir()
