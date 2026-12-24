@@ -52,6 +52,114 @@ func TestHardBlockedPathsCannotBeAllowed(t *testing.T) {
 	}
 }
 
+func TestSymlinksCannotEscapeRootOrBypassFilters(t *testing.T) {
+	cfg := testConfig(t)
+	outsideDir := t.TempDir()
+	outsideFile := filepath.Join(outsideDir, "secret.txt")
+	outsideGit := filepath.Join(outsideDir, ".git", "config")
+	if err := os.WriteFile(outsideFile, []byte("OUTSIDE_SECRET_MARKER"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(outsideGit), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(outsideGit, []byte("OUTSIDE_GIT_MARKER"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg.Root, ".env"), []byte("ENV_SECRET_MARKER"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg.Root, ".git", "config"), []byte("GIT_SECRET_MARKER"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, target := range map[string]string{
+		"leak.txt":        outsideFile,
+		"innocent.txt":    ".env",
+		"mygit":           ".git",
+		"extdir":          outsideDir,
+		"cleanlink.html":  ".env",
+		"cleanlink2.html": ".git/config",
+	} {
+		if err := os.Symlink(target, filepath.Join(cfg.Root, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	handler := NewHandler(cfg)
+	for _, target := range []string{
+		"/leak.txt",
+		"/innocent.txt",
+		"/mygit/config",
+		"/extdir/secret.txt",
+		"/cleanlink",
+		"/cleanlink2",
+	} {
+		got := request(t, handler, target)
+		if got.Code != http.StatusNotFound {
+			t.Errorf("GET %s = %d; want 404", target, got.Code)
+		}
+		for _, marker := range []string{"OUTSIDE_SECRET_MARKER", "OUTSIDE_GIT_MARKER", "ENV_SECRET_MARKER", "GIT_SECRET_MARKER"} {
+			if strings.Contains(got.Body.String(), marker) {
+				t.Errorf("GET %s leaked %q", target, marker)
+			}
+		}
+	}
+}
+
+func TestInternalPublicSymlinksStillServe(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.AllowDotfiles = []string{".nojekyll"}
+	for name, target := range map[string]string{
+		"alias.html":   "index.html",
+		"alias2.html":  "page.html",
+		"marker.txt":   ".nojekyll",
+		"security.txt": ".well-known/security.txt",
+	} {
+		if err := os.Symlink(target, filepath.Join(cfg.Root, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	handler := NewHandler(cfg)
+	for _, tc := range []struct {
+		target string
+		body   string
+	}{
+		{target: "/alias", body: "home page"},
+		{target: "/alias2", body: "clean page"},
+		{target: "/marker.txt", body: "marker"},
+		{target: "/security.txt", body: "contact"},
+	} {
+		got := request(t, handler, tc.target)
+		if got.Code != http.StatusOK || got.Body.String() != tc.body {
+			t.Errorf("GET %s = %d %q; want 200 %q", tc.target, got.Code, got.Body.String(), tc.body)
+		}
+	}
+}
+
+func TestNotFoundSymlinkCannotEscapeRoot(t *testing.T) {
+	cfg := testConfig(t)
+	outside := filepath.Join(t.TempDir(), "outside.html")
+	if err := os.WriteFile(outside, []byte("OUTSIDE_SECRET_MARKER"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(cfg.Root, "404.html")); err != nil {
+		t.Fatal(err)
+	}
+
+	got := request(t, NewHandler(cfg), "/missing")
+	if got.Code != http.StatusNotFound {
+		t.Errorf("GET /missing = %d; want 404", got.Code)
+	}
+	if strings.Contains(got.Body.String(), "OUTSIDE_SECRET_MARKER") {
+		t.Errorf("GET /missing leaked the symlinked 404 page")
+	}
+	if !strings.Contains(got.Body.String(), "Oops! Page not found.") {
+		t.Errorf("GET /missing body = %q; want built-in 404 page", got.Body.String())
+	}
+}
+
 func TestPathTraversalCannotEscapeRoot(t *testing.T) {
 	cfg := testConfig(t)
 	outside := filepath.Join(filepath.Dir(cfg.Root), "outside.txt")

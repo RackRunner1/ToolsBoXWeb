@@ -5,10 +5,38 @@ import (
 	"strings"
 )
 
+func isGitSegment(segment string) bool {
+	return segment == ".git"
+}
+
+func isDotfileSegment(segment string, allowed map[string]bool) bool {
+	return strings.HasPrefix(segment, ".") && !allowed[segment]
+}
+
+func isEnvSegment(segment string) bool {
+	name := strings.ToLower(strings.TrimLeft(segment, "."))
+	return name == "env" || strings.HasPrefix(name, "env.") || strings.HasPrefix(name, "env-") || strings.HasPrefix(name, "env_")
+}
+
+// IsBlockedPath reports whether a slash-separated path contains any segment
+// that must not be served. It is used to check resolved symlink targets too.
+func IsBlockedPath(path string, allowed []string) bool {
+	allow := make(map[string]bool, len(allowed))
+	for _, name := range allowed {
+		allow[name] = true
+	}
+	for _, segment := range strings.Split(path, "/") {
+		if isGitSegment(segment) || isEnvSegment(segment) || isDotfileSegment(segment, allow) {
+			return true
+		}
+	}
+	return false
+}
+
 func HideGit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, segment := range strings.Split(r.URL.Path, "/") {
-			if segment == ".git" {
+			if isGitSegment(segment) {
 				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)
 				return
@@ -25,7 +53,7 @@ func HideDotfiles(next http.Handler, allowed []string) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, segment := range strings.Split(r.URL.Path, "/") {
-			if strings.HasPrefix(segment, ".") && !allow[segment] {
+			if isDotfileSegment(segment, allow) {
 				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)
 				return
@@ -50,8 +78,7 @@ func AllowMethods(next http.Handler) http.Handler {
 func HideEnv(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, segment := range strings.Split(r.URL.Path, "/") {
-			name := strings.ToLower(strings.TrimLeft(segment, "."))
-			if name == "env" || strings.HasPrefix(name, "env.") || strings.HasPrefix(name, "env-") || strings.HasPrefix(name, "env_") {
+			if isEnvSegment(segment) {
 				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)
 				return

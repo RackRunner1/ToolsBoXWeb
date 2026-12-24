@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"tbxm/internal/web/compress"
+	"tbxm/internal/web/security"
 )
 
 //go:embed default404.html
@@ -42,9 +43,13 @@ type cacheEntry struct {
 }
 
 type handler struct {
-	root          string
-	compression   bool
-	maxCacheBytes int64
+	root            string
+	rootReal        string
+	rootFS          *os.Root
+	rootErr         error
+	allowedDotfiles []string
+	compression     bool
+	maxCacheBytes   int64
 
 	mu         sync.Mutex
 	entries    map[string]*cacheEntry
@@ -52,18 +57,58 @@ type handler struct {
 	totalBytes int64
 }
 
-func NewHandler(root string, compression bool) http.Handler {
-	return newHandler(root, compression, defaultMaxCacheBytes)
+var (
+	errHiddenPath = errors.New("hidden path")
+	errPathEscape = errors.New("path escapes root")
+)
+
+func NewHandler(root string, compression bool, allowedDotfiles ...string) http.Handler {
+	return newHandler(root, compression, defaultMaxCacheBytes, allowedDotfiles...)
 }
 
-func newHandler(root string, compression bool, maxCacheBytes int64) *handler {
-	return &handler{
-		root:          root,
-		compression:   compression,
-		maxCacheBytes: maxCacheBytes,
-		entries:       make(map[string]*cacheEntry),
-		lru:           list.New(),
+func newHandler(root string, compression bool, maxCacheBytes int64, allowedDotfiles ...string) *handler {
+	h := &handler{
+		root:            root,
+		allowedDotfiles: append([]string(nil), allowedDotfiles...),
+		compression:     compression,
+		maxCacheBytes:   maxCacheBytes,
+		entries:         make(map[string]*cacheEntry),
+		lru:             list.New(),
 	}
+
+	realRoot, err := filepath.Abs(root)
+	if err == nil {
+		realRoot, err = filepath.EvalSymlinks(realRoot)
+	}
+	if err == nil {
+		h.rootReal = realRoot
+		h.rootFS, err = os.OpenRoot(realRoot)
+	}
+	h.rootErr = err
+	return h
+}
+
+func (h *handler) resolvePath(rel string) (string, error) {
+	fullPath := filepath.Join(h.rootReal, filepath.FromSlash(rel))
+	resolved, err := filepath.EvalSymlinks(fullPath)
+	if err != nil {
+		return "", err
+	}
+	resolvedRel, err := filepath.Rel(h.rootReal, resolved)
+	if err != nil {
+		return "", err
+	}
+	if resolvedRel == ".." || strings.HasPrefix(resolvedRel, ".."+string(filepath.Separator)) || filepath.IsAbs(resolvedRel) {
+		return "", errPathEscape
+	}
+	if resolvedRel != "." && security.IsBlockedPath(filepath.ToSlash(resolvedRel), h.allowedDotfiles) {
+		return "", errHiddenPath
+	}
+	return resolvedRel, nil
+}
+
+func isNotFoundError(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, errHiddenPath) || errors.Is(err, errPathEscape)
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -72,11 +117,31 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		urlPath = "/"
 	}
 
-	fsPath := filepath.Join(h.root, filepath.Clean("/"+urlPath))
-	info, err := os.Stat(fsPath)
+	if h.rootErr != nil {
+		serveFileError(w, h.rootErr)
+		return
+	}
+
+	rel := strings.TrimPrefix(path.Clean("/"+urlPath), "/")
+	if rel == "" {
+		rel = "."
+	}
+
+	resolvedRel, err := h.resolvePath(rel)
+	if err != nil {
+		if isNotFoundError(err) {
+			h.remove(filepath.Join(h.root, filepath.FromSlash(rel)))
+			h.serveNotFound(w, r)
+			return
+		}
+		serveFileError(w, err)
+		return
+	}
+
+	info, err := h.rootFS.Stat(resolvedRel)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			h.remove(fsPath)
+			h.remove(filepath.Join(h.root, filepath.FromSlash(resolvedRel)))
 			h.serveNotFound(w, r)
 			return
 		}
@@ -89,23 +154,33 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			redirectToSlash(w, r)
 			return
 		}
-		indexPath := filepath.Join(fsPath, "index.html")
-		indexInfo, err := os.Stat(indexPath)
+		indexPath := path.Join(rel, "index.html")
+		resolvedIndex, err := h.resolvePath(indexPath)
+		if err != nil {
+			if isNotFoundError(err) {
+				h.serveNotFound(w, r)
+				return
+			}
+			serveFileError(w, err)
+			return
+		}
+		indexInfo, err := h.rootFS.Stat(resolvedIndex)
 		if err != nil || !indexInfo.Mode().IsRegular() {
 			h.serveNotFound(w, r)
 			return
 		}
-		fsPath = indexPath
+		resolvedRel = resolvedIndex
 		info = indexInfo
 	} else if !info.Mode().IsRegular() {
 		h.serveNotFound(w, r)
 		return
 	}
 
-	h.serveFile(w, r, fsPath, info)
+	fsPath := filepath.Join(h.root, filepath.FromSlash(resolvedRel))
+	h.serveFile(w, r, fsPath, resolvedRel, info)
 }
 
-func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath string, info os.FileInfo) {
+func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath, resolvedRel string, info os.FileInfo) {
 	if info.Size() <= maxCachedFileSize {
 		// A cached entry stays valid only while both mtime and size match:
 		// if either one changes, the entry is invalidated.
@@ -117,7 +192,7 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath strin
 		h.remove(fsPath)
 	}
 
-	f, err := os.Open(fsPath)
+	f, err := h.rootFS.Open(resolvedRel)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			h.remove(fsPath)
@@ -252,15 +327,19 @@ func etagFor(modTime time.Time, size int64) string {
 
 func (h *handler) serveNotFound(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if page, err := os.Open(filepath.Join(h.root, "404.html")); err == nil {
-		defer page.Close()
-		if info, err := page.Stat(); err == nil && info.Mode().IsRegular() {
-			w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
-			w.WriteHeader(http.StatusNotFound)
-			if r.Method != http.MethodHead {
-				io.Copy(w, page)
+	if h.rootFS != nil {
+		if rel, err := h.resolvePath("404.html"); err == nil {
+			if page, err := h.rootFS.Open(rel); err == nil {
+				defer page.Close()
+				if info, err := page.Stat(); err == nil && info.Mode().IsRegular() {
+					w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+					w.WriteHeader(http.StatusNotFound)
+					if r.Method != http.MethodHead {
+						io.Copy(w, page)
+					}
+					return
+				}
 			}
-			return
 		}
 	}
 
