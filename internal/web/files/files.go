@@ -27,9 +27,7 @@ import (
 var defaultNotFoundPage []byte
 
 const (
-	// Files larger than this are streamed from disk instead of cached in memory.
-	maxCachedFileSize = 1 << 20
-	// Upper bound for the total memory used by the file cache.
+	maxCachedFileSize    = 1 << 20
 	defaultMaxCacheBytes = 32 << 20
 )
 
@@ -114,8 +112,6 @@ func (h *handler) resolvePath(rel string) (string, error) {
 	return h.validateResolved(resolved)
 }
 
-// openValidated opens rel first, then validates the path the opened file
-// descriptor actually refers to, avoiding TOCTOU races with symlink swaps.
 func (h *handler) openValidated(rel string) (*os.File, string, error) {
 	f, err := h.rootFS.Open(rel)
 	if err != nil {
@@ -207,8 +203,6 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, resolvedRel string) {
-	// Always reopen the file so permission changes are enforced before a
-	// cached entry can be served, and validate the opened target itself.
 	f, resolvedRel, err := h.openValidated(resolvedRel)
 	if err != nil {
 		if isNotFoundError(err) {
@@ -231,20 +225,14 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, resolvedRel 
 	}
 
 	fsPath := filepath.Join(h.root, filepath.FromSlash(resolvedRel))
-	if liveInfo.Size() <= maxCachedFileSize {
-		// A cached entry stays valid only while mtime, size and mode match:
-		// if any of them changes, the entry is invalidated.
-		if entry := h.lookup(fsPath, liveInfo); entry != nil {
-			h.writeEntry(w, r, liveInfo.Name(), entry)
-			return
-		}
-	} else {
-		h.remove(fsPath)
-	}
-
 	if liveInfo.Size() > maxCachedFileSize {
 		h.remove(fsPath)
 		serveDiskFile(w, r, liveInfo, f)
+		return
+	}
+
+	if entry := h.lookup(fsPath, liveInfo); entry != nil {
+		h.writeEntry(w, r, liveInfo.Name(), entry)
 		return
 	}
 

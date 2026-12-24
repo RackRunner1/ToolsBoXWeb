@@ -29,8 +29,8 @@ func TestCacheEvictsLeastRecentlyUsedEntry(t *testing.T) {
 
 	get("a.txt")
 	get("b.txt")
-	get("a.txt") // Make a.txt the most recently used entry.
-	get("c.txt") // Should evict b.txt, the least recently used entry.
+	get("a.txt")
+	get("c.txt")
 
 	h.mu.Lock()
 	defer h.mu.Unlock()

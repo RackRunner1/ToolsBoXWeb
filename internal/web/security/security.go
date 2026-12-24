@@ -24,8 +24,6 @@ func isEnvSegment(segment string) bool {
 	return name == "env" || strings.HasPrefix(name, "env.") || strings.HasPrefix(name, "env-") || strings.HasPrefix(name, "env_")
 }
 
-// IsBlockedPath reports whether a slash-separated path contains any segment
-// that must not be served. It is used to check resolved symlink targets too.
 func IsBlockedPath(path string, allowed []string) bool {
 	allow := make(map[string]bool, len(allowed))
 	for _, name := range allowed {

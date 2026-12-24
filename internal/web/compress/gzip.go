@@ -24,7 +24,6 @@ func Gzip(next http.Handler) http.Handler {
 		}
 		base := w
 		if r.Method == http.MethodHead {
-			// Keep the same headers as a GET but never send a body.
 			base = headResponseWriter{w}
 		}
 		gw := &gzipWriter{ResponseWriter: base}
@@ -33,7 +32,6 @@ func Gzip(next http.Handler) http.Handler {
 	})
 }
 
-// AcceptsGzip reports whether the request accepts a gzip-encoded response.
 func AcceptsGzip(r *http.Request) bool {
 	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
 		name, params, _ := strings.Cut(strings.TrimSpace(part), ";")
@@ -112,7 +110,6 @@ func compressible(h http.Header, status int) bool {
 	return CompressibleType(mediaType)
 }
 
-// CompressibleType reports whether a media type can be gzip-compressed.
 func CompressibleType(mediaType string) bool {
 	mediaType = strings.ToLower(strings.TrimSpace(mediaType))
 	return strings.HasPrefix(mediaType, "text/") || compressibleTypes[mediaType]
