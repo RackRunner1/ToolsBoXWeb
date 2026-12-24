@@ -49,6 +49,23 @@ func TestCacheEvictsLeastRecentlyUsedEntry(t *testing.T) {
 	}
 }
 
+func TestOpenValidatedRejectsHiddenSymlinkTarget(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, ".env"), []byte("ENV_SECRET_MARKER"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(".env", filepath.Join(root, "innocent.txt")); err != nil {
+		t.Fatal(err)
+	}
+
+	h := newHandler(root, false, 1024)
+	f, _, err := h.openValidated("innocent.txt")
+	if err == nil {
+		f.Close()
+		t.Fatal("openValidated opened a symlink to a hidden file")
+	}
+}
+
 func TestCacheInvalidatesWhenModeChanges(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "a.txt")

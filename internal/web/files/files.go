@@ -60,8 +60,9 @@ type handler struct {
 }
 
 var (
-	errHiddenPath = errors.New("hidden path")
-	errPathEscape = errors.New("path escapes root")
+	errHiddenPath   = errors.New("hidden path")
+	errPathEscape   = errors.New("path escapes root")
+	errOpenedChange = errors.New("opened file changed")
 )
 
 func NewHandler(root string, compression bool, allowedDotfiles ...string) http.Handler {
@@ -90,12 +91,7 @@ func newHandler(root string, compression bool, maxCacheBytes int64, allowedDotfi
 	return h
 }
 
-func (h *handler) resolvePath(rel string) (string, error) {
-	fullPath := filepath.Join(h.rootReal, filepath.FromSlash(rel))
-	resolved, err := filepath.EvalSymlinks(fullPath)
-	if err != nil {
-		return "", err
-	}
+func (h *handler) validateResolved(resolved string) (string, error) {
 	resolvedRel, err := filepath.Rel(h.rootReal, resolved)
 	if err != nil {
 		return "", err
@@ -109,8 +105,37 @@ func (h *handler) resolvePath(rel string) (string, error) {
 	return resolvedRel, nil
 }
 
+func (h *handler) resolvePath(rel string) (string, error) {
+	fullPath := filepath.Join(h.rootReal, filepath.FromSlash(rel))
+	resolved, err := filepath.EvalSymlinks(fullPath)
+	if err != nil {
+		return "", err
+	}
+	return h.validateResolved(resolved)
+}
+
+// openValidated opens rel first, then validates the path the opened file
+// descriptor actually refers to, avoiding TOCTOU races with symlink swaps.
+func (h *handler) openValidated(rel string) (*os.File, string, error) {
+	f, err := h.rootFS.Open(rel)
+	if err != nil {
+		return nil, "", err
+	}
+	realPath, err := openedFilePath(f)
+	if err != nil {
+		f.Close()
+		return nil, "", err
+	}
+	resolvedRel, err := h.validateResolved(realPath)
+	if err != nil {
+		f.Close()
+		return nil, "", err
+	}
+	return f, resolvedRel, nil
+}
+
 func isNotFoundError(err error) bool {
-	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, errHiddenPath) || errors.Is(err, errPathEscape)
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, errHiddenPath) || errors.Is(err, errPathEscape) || errors.Is(err, errOpenedChange)
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -178,17 +203,15 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fsPath := filepath.Join(h.root, filepath.FromSlash(resolvedRel))
-	h.serveFile(w, r, fsPath, resolvedRel)
+	h.serveFile(w, r, resolvedRel)
 }
 
-func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath, resolvedRel string) {
+func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, resolvedRel string) {
 	// Always reopen the file so permission changes are enforced before a
-	// cached entry can be served.
-	f, err := h.rootFS.Open(resolvedRel)
+	// cached entry can be served, and validate the opened target itself.
+	f, resolvedRel, err := h.openValidated(resolvedRel)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			h.remove(fsPath)
+		if isNotFoundError(err) {
 			h.serveNotFound(w, r)
 			return
 		}
@@ -207,6 +230,7 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, fsPath, reso
 		return
 	}
 
+	fsPath := filepath.Join(h.root, filepath.FromSlash(resolvedRel))
 	if liveInfo.Size() <= maxCachedFileSize {
 		// A cached entry stays valid only while mtime, size and mode match:
 		// if any of them changes, the entry is invalidated.
@@ -334,17 +358,15 @@ func etagFor(modTime time.Time, size int64) string {
 func (h *handler) serveNotFound(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if h.rootFS != nil {
-		if rel, err := h.resolvePath("404.html"); err == nil {
-			if page, err := h.rootFS.Open(rel); err == nil {
-				defer page.Close()
-				if info, err := page.Stat(); err == nil && info.Mode().IsRegular() {
-					w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
-					w.WriteHeader(http.StatusNotFound)
-					if r.Method != http.MethodHead {
-						io.Copy(w, page)
-					}
-					return
+		if page, _, err := h.openValidated("404.html"); err == nil {
+			defer page.Close()
+			if info, err := page.Stat(); err == nil && info.Mode().IsRegular() {
+				w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+				w.WriteHeader(http.StatusNotFound)
+				if r.Method != http.MethodHead {
+					io.Copy(w, page)
 				}
+				return
 			}
 		}
 	}
