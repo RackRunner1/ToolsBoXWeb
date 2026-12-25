@@ -150,6 +150,12 @@ func TestSymlinksCannotEscapeRootOrBypassFilters(t *testing.T) {
 		"/extdir/secret.txt",
 		"/cleanlink",
 		"/cleanlink2",
+		"/leak.txt/",
+		"/innocent.txt/",
+		"/mygit/config/",
+		"/extdir/secret.txt/",
+		"/cleanlink/",
+		"/cleanlink2/",
 	} {
 		got := request(t, handler, target)
 		if got.Code != http.StatusNotFound {
@@ -191,6 +197,11 @@ func TestInternalPublicSymlinksStillServe(t *testing.T) {
 		if got.Code != http.StatusOK || got.Body.String() != tc.body {
 			t.Errorf("GET %s = %d %q; want 200 %q", tc.target, got.Code, got.Body.String(), tc.body)
 		}
+	}
+
+	got := request(t, handler, "/marker.txt/")
+	if got.Code != http.StatusMovedPermanently || got.Header().Get("Location") != "/marker.txt" {
+		t.Errorf("GET /marker.txt/ = %d Location %q; want 301 Location /marker.txt", got.Code, got.Header().Get("Location"))
 	}
 }
 

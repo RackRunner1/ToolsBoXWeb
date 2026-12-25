@@ -21,7 +21,7 @@ func NewHandler(cfg config.Config) http.Handler {
 	if cfg.Compression {
 		handler = compress.Gzip(handler)
 	}
-	handler = urls.Clean(cfg.Root, handler)
+	handler = urls.Clean(cfg.Root, handler, allowedDotfiles...)
 	handler = security.HideDotfiles(handler, allowedDotfiles)
 	handler = security.HideEnv(handler)
 	handler = security.HideGit(handler)

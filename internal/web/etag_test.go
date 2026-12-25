@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -49,6 +50,25 @@ func TestConditionalRequestsWithETag(t *testing.T) {
 				t.Errorf("conditional GET %s ETag = %q; want %q", target, got, etag)
 			}
 		})
+	}
+}
+
+func TestETagIsOpaque(t *testing.T) {
+	handler := NewHandler(testConfig(t))
+	for _, target := range []string{"/", "/assets/site.css"} {
+		got := request(t, handler, target)
+		etag := got.Header().Get("Etag")
+		if !strings.HasPrefix(etag, `W/"`) || !strings.HasSuffix(etag, `"`) {
+			t.Errorf("GET %s ETag = %q; want weak ETag", target, etag)
+			continue
+		}
+		value := strings.TrimSuffix(strings.TrimPrefix(etag, `W/"`), `"`)
+		if len(value) != 32 {
+			t.Errorf("GET %s ETag value length = %d; want 32 opaque hex characters", target, len(value))
+		}
+		if strings.Trim(value, "0123456789abcdef") != "" {
+			t.Errorf("GET %s ETag = %q; want opaque lowercase hex", target, etag)
+		}
 	}
 }
 

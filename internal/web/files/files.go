@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"container/list"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
@@ -356,12 +358,19 @@ func serveDiskFile(w http.ResponseWriter, r *http.Request, info os.FileInfo, f *
 }
 
 func etagFor(modTime time.Time, size int64, version fileVersion) string {
-	return `W/"` +
-		strconv.FormatInt(modTime.UnixNano(), 16) + "-" +
-		strconv.FormatInt(size, 16) + "-" +
-		strconv.FormatInt(version.ctime, 16) + "-" +
-		strconv.FormatUint(version.ino, 16) + "-" +
-		strconv.FormatUint(version.dev, 16) + `"`
+	h := sha256.New()
+	h.Write([]byte("tbxm-file-etag-v1\x00"))
+	h.Write([]byte(strconv.FormatInt(modTime.UnixNano(), 16)))
+	h.Write([]byte{0})
+	h.Write([]byte(strconv.FormatInt(size, 16)))
+	h.Write([]byte{0})
+	h.Write([]byte(strconv.FormatInt(version.ctime, 16)))
+	h.Write([]byte{0})
+	h.Write([]byte(strconv.FormatUint(version.ino, 16)))
+	h.Write([]byte{0})
+	h.Write([]byte(strconv.FormatUint(version.dev, 16)))
+	sum := h.Sum(nil)
+	return `W/"` + hex.EncodeToString(sum[:16]) + `"`
 }
 
 func (h *handler) serveNotFound(w http.ResponseWriter, r *http.Request) {
