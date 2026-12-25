@@ -33,15 +33,16 @@ const (
 )
 
 type cacheEntry struct {
-	key     string
-	modTime time.Time
-	size    int64
-	mode    fs.FileMode
-	version fileVersion
-	data    []byte
-	gzip    []byte
-	bytes   int64
-	element *list.Element
+	key         string
+	modTime     time.Time
+	size        int64
+	mode        fs.FileMode
+	version     fileVersion
+	contentType string
+	data        []byte
+	gzip        []byte
+	bytes       int64
+	element     *list.Element
 }
 
 type handler struct {
@@ -262,15 +263,17 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, resolvedRel 
 		return
 	}
 
+	contentType := contentTypeFor(liveInfo.Name(), data)
 	entry := &cacheEntry{
-		modTime: liveInfo.ModTime(),
-		size:    int64(len(data)),
-		mode:    liveInfo.Mode(),
-		version: versionOf(liveInfo),
-		data:    data,
-		bytes:   int64(len(data)),
+		modTime:     liveInfo.ModTime(),
+		size:        int64(len(data)),
+		mode:        liveInfo.Mode(),
+		version:     versionOf(liveInfo),
+		contentType: contentType,
+		data:        data,
+		bytes:       int64(len(data)),
 	}
-	if h.compression && compressibleContent(liveInfo.Name(), data) {
+	if h.compression && compress.CompressibleType(mediaType(contentType)) {
 		if gz, err := gzipBytes(data); err == nil {
 			entry.gzip = gz
 			entry.bytes += int64(len(gz))
@@ -337,6 +340,7 @@ func (h *handler) removeLocked(fsPath string) {
 }
 
 func (h *handler) writeEntry(w http.ResponseWriter, r *http.Request, name string, entry *cacheEntry) {
+	w.Header().Set("Content-Type", entry.contentType)
 	w.Header().Set("Etag", etagFor(entry.modTime, entry.size, entry.version))
 	content := entry.data
 	if entry.gzip != nil && r.Header.Get("Range") == "" && compress.AcceptsGzip(r) {
@@ -403,13 +407,17 @@ func serveFileError(w http.ResponseWriter, err error) {
 	http.Error(w, http.StatusText(status), status)
 }
 
-func compressibleContent(name string, data []byte) bool {
+func contentTypeFor(name string, data []byte) string {
 	contentType := mime.TypeByExtension(filepath.Ext(name))
 	if contentType == "" {
 		contentType = http.DetectContentType(data)
 	}
+	return contentType
+}
+
+func mediaType(contentType string) string {
 	mediaType, _, _ := strings.Cut(contentType, ";")
-	return compress.CompressibleType(mediaType)
+	return mediaType
 }
 
 func gzipBytes(data []byte) ([]byte, error) {

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -88,6 +89,62 @@ func TestGzipSkipsNonTextAndRangeRequests(t *testing.T) {
 	}
 	if got.Code != http.StatusPartialContent || got.Body.String() != "body" {
 		t.Errorf("range GET = %d %q; want 206 %q", got.Code, got.Body.String(), "body")
+	}
+}
+
+func TestGzipPreservesContentTypeForExtensionlessFiles(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Compression = true
+	handler := NewHandler(cfg)
+
+	files := map[string]string{
+		"CNAME":            "hello plain text file",
+		"data.webmanifest": `{"name":"x"}`,
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(cfg.Root, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for name, content := range files {
+		target := "/" + name
+		identity := getWithHeaders(t, handler, target, nil)
+		if identity.Code != http.StatusOK || identity.Body.String() != content {
+			t.Fatalf("identity GET %s = %d %q; want 200 %q", target, identity.Code, identity.Body.String(), content)
+		}
+		wantType := identity.Header().Get("Content-Type")
+		if wantType == "" || strings.Contains(strings.ToLower(wantType), "gzip") {
+			t.Fatalf("identity GET %s Content-Type = %q; want a text content type", target, wantType)
+		}
+
+		compressed := getWithHeaders(t, handler, target, map[string]string{"Accept-Encoding": "gzip"})
+		if compressed.Code != http.StatusOK {
+			t.Fatalf("gzip GET %s = %d; want 200", target, compressed.Code)
+		}
+		if ct := compressed.Header().Get("Content-Type"); ct != wantType {
+			t.Errorf("gzip GET %s Content-Type = %q; want %q", target, ct, wantType)
+		}
+		if ce := compressed.Header().Get("Content-Encoding"); ce != "gzip" {
+			t.Errorf("gzip GET %s Content-Encoding = %q; want gzip", target, ce)
+		}
+		if body := gunzip(t, compressed.Body.Bytes()); body != content {
+			t.Errorf("gzip GET %s body = %q; want %q", target, body, content)
+		}
+
+		headReq := httptest.NewRequest(http.MethodHead, target, nil)
+		headReq.Header.Set("Accept-Encoding", "gzip")
+		head := httptest.NewRecorder()
+		handler.ServeHTTP(head, headReq)
+		if head.Code != http.StatusOK || head.Body.Len() != 0 {
+			t.Errorf("HEAD %s = %d with %d bytes; want 200 without body", target, head.Code, head.Body.Len())
+		}
+		if ct := head.Header().Get("Content-Type"); ct != wantType {
+			t.Errorf("HEAD %s Content-Type = %q; want %q", target, ct, wantType)
+		}
+		if ce := head.Header().Get("Content-Encoding"); ce != "gzip" {
+			t.Errorf("HEAD %s Content-Encoding = %q; want gzip", target, ce)
+		}
 	}
 }
 
