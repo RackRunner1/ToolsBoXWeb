@@ -13,24 +13,30 @@ import (
 func Clean(root string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if p == "/" || strings.HasSuffix(p, "/") {
+		if p == "" {
+			p = "/"
+		}
+		if p == "/" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		if strings.HasSuffix(p, "/") {
+			trimmed := strings.TrimRight(p, "/")
+			if strings.HasSuffix(trimmed, ".html") {
+				redirectCleanHTML(w, r, trimmed)
+				return
+			}
+			if clean := path.Clean("/" + trimmed); resolvesToFile(root, clean) {
+				redirectToPath(w, r, clean)
+				return
+			}
 			next.ServeHTTP(w, r)
 			return
 		}
 
 		if strings.HasSuffix(p, ".html") {
-			target := strings.TrimSuffix(p, ".html")
-			if path.Base(p) == "index.html" {
-				target = strings.TrimSuffix(p, "index.html")
-			}
-			target = path.Clean(target)
-			if path.Base(p) == "index.html" && target != "/" {
-				target += "/"
-			}
-			u := *r.URL
-			u.Path = target
-			u.RawPath = ""
-			http.Redirect(w, r, u.String(), http.StatusMovedPermanently)
+			redirectCleanHTML(w, r, p)
 			return
 		}
 
@@ -43,4 +49,34 @@ func Clean(root string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func redirectCleanHTML(w http.ResponseWriter, r *http.Request, p string) {
+	target := strings.TrimSuffix(p, ".html")
+	if path.Base(p) == "index.html" {
+		target = strings.TrimSuffix(p, "index.html")
+	}
+	target = path.Clean(target)
+	if path.Base(p) == "index.html" && target != "/" {
+		target += "/"
+	}
+	redirectToPath(w, r, target)
+}
+
+func redirectToPath(w http.ResponseWriter, r *http.Request, target string) {
+	u := *r.URL
+	u.Path = target
+	u.RawPath = ""
+	http.Redirect(w, r, u.String(), http.StatusMovedPermanently)
+}
+
+func resolvesToFile(root, cleanPath string) bool {
+	fp := filepath.Join(root, filepath.FromSlash(cleanPath))
+	if info, err := os.Stat(fp); err == nil {
+		return !info.IsDir()
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	info, err := os.Stat(fp + ".html")
+	return err == nil && info.Mode().IsRegular()
 }

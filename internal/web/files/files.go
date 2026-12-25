@@ -172,6 +172,11 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !info.IsDir() && strings.HasSuffix(urlPath, "/") {
+		h.serveNotFound(w, r)
+		return
+	}
+
 	if info.IsDir() {
 		if !strings.HasSuffix(urlPath, "/") {
 			redirectToSlash(w, r)

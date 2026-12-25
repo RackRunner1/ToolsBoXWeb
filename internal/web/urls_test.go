@@ -44,6 +44,39 @@ func TestCleanURLsServeAndRedirect(t *testing.T) {
 	}
 }
 
+func TestTrailingSlashFileURLsRedirectToCanonical(t *testing.T) {
+	handler := NewHandler(testConfig(t))
+	for _, tc := range []struct {
+		path     string
+		location string
+	}{
+		{path: "/page.html/", location: "/page"},
+		{path: "/page.html/?lang=fr", location: "/page?lang=fr"},
+		{path: "/index.html/", location: "/"},
+		{path: "/docs/index.html/", location: "/docs/"},
+		{path: "/assets/site.css/", location: "/assets/site.css"},
+		{path: "/assets/site.css/?v=1", location: "/assets/site.css?v=1"},
+		{path: "/assets/site.css//", location: "/assets/site.css"},
+		{path: "/page/", location: "/page"},
+		{path: "/page//", location: "/page"},
+	} {
+		got := request(t, handler, tc.path)
+		if got.Code != http.StatusMovedPermanently || got.Header().Get("Location") != tc.location {
+			t.Errorf("GET %s = %d Location %q; want %d Location %q",
+				tc.path, got.Code, got.Header().Get("Location"), http.StatusMovedPermanently, tc.location)
+		}
+	}
+
+	for _, target := range []string{"/", "/page", "/docs/", "/assets/site.css"} {
+		if got := request(t, handler, target); got.Code != http.StatusOK {
+			t.Errorf("GET %s = %d; want 200", target, got.Code)
+		}
+	}
+	if got := request(t, handler, "/missing/"); got.Code != http.StatusNotFound {
+		t.Errorf("GET /missing/ = %d; want 404", got.Code)
+	}
+}
+
 func TestDirectoryRedirectEscapesLocation(t *testing.T) {
 	cfg := testConfig(t)
 	for _, name := range []string{"q?mark", "hash#tag", `back\slash`, "space name"} {
