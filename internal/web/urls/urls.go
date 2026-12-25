@@ -20,6 +20,11 @@ func Clean(root string, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if strings.ContainsRune(p, '\x00') {
+			w.Header().Set("Cache-Control", "no-store")
+			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
 
 		if strings.HasSuffix(p, "/") {
 			trimmed := strings.TrimRight(p, "/")

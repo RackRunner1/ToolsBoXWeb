@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"tbxm/internal/web/compress"
@@ -131,13 +132,17 @@ func (h *handler) openValidated(rel string) (*os.File, string, error) {
 }
 
 func isNotFoundError(err error) bool {
-	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, errHiddenPath) || errors.Is(err, errPathEscape) || errors.Is(err, errOpenedChange)
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || errors.Is(err, errHiddenPath) || errors.Is(err, errPathEscape) || errors.Is(err, errOpenedChange)
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	urlPath := r.URL.Path
 	if urlPath == "" {
 		urlPath = "/"
+	}
+	if strings.ContainsRune(urlPath, '\x00') {
+		http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+		return
 	}
 
 	if h.rootErr != nil {
@@ -385,7 +390,7 @@ func serveFileError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, fs.ErrPermission):
 		status = http.StatusForbidden
-	case errors.Is(err, fs.ErrNotExist):
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
 		status = http.StatusNotFound
 	}
 	http.Error(w, http.StatusText(status), status)
