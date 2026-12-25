@@ -87,6 +87,54 @@ func TestCacheDoesNotBypassRemovedReadPermission(t *testing.T) {
 	}
 }
 
+func TestFileCacheInvalidatesWhenFileReplacedWithSameMetadata(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Compression = true
+	handler := NewHandler(cfg)
+	file := filepath.Join(cfg.Root, "assets", "site.css")
+
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := request(t, handler, "/assets/site.css")
+	if first.Code != http.StatusOK || first.Body.String() != "body { color: black }" {
+		t.Fatalf("first GET /assets/site.css = %d %q; want original css", first.Code, first.Body.String())
+	}
+	etag := first.Header().Get("Etag")
+
+	tmp := filepath.Join(cfg.Root, "assets", "site.css.tmp")
+	if err := os.WriteFile(tmp, []byte("body { color: white }"), info.Mode().Perm()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(tmp, info.Mode().Perm()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(tmp, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tmp, file); err != nil {
+		t.Fatal(err)
+	}
+
+	replaced, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replaced.Size() != info.Size() || !replaced.ModTime().Equal(info.ModTime()) || replaced.Mode() != info.Mode() {
+		t.Fatalf("replacement metadata changed: got size=%d mtime=%v mode=%v; want size=%d mtime=%v mode=%v",
+			replaced.Size(), replaced.ModTime(), replaced.Mode(), info.Size(), info.ModTime(), info.Mode())
+	}
+
+	second := getWithHeaders(t, handler, "/assets/site.css", map[string]string{"If-None-Match": etag})
+	if second.Code != http.StatusOK || second.Body.String() != "body { color: white }" {
+		t.Errorf("conditional GET after same-metadata replacement = %d %q; want 200 with updated css", second.Code, second.Body.String())
+	}
+	if got := second.Header().Get("Etag"); got == "" || got == etag {
+		t.Errorf("ETag after same-metadata replacement = %q; want a new non-empty value (old %q)", got, etag)
+	}
+}
+
 func TestCachedGzipInvalidatesWhenFileChanges(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Compression = true

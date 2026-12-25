@@ -37,6 +37,7 @@ type cacheEntry struct {
 	modTime time.Time
 	size    int64
 	mode    fs.FileMode
+	version fileVersion
 	data    []byte
 	gzip    []byte
 	bytes   int64
@@ -265,6 +266,7 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, resolvedRel 
 		modTime: liveInfo.ModTime(),
 		size:    int64(len(data)),
 		mode:    liveInfo.Mode(),
+		version: versionOf(liveInfo),
 		data:    data,
 		bytes:   int64(len(data)),
 	}
@@ -286,7 +288,7 @@ func (h *handler) lookup(fsPath string, info os.FileInfo) *cacheEntry {
 	if entry == nil {
 		return nil
 	}
-	if !entry.modTime.Equal(info.ModTime()) || entry.size != info.Size() || entry.mode != info.Mode() {
+	if !entry.modTime.Equal(info.ModTime()) || entry.size != info.Size() || entry.mode != info.Mode() || entry.version != versionOf(info) {
 		h.removeLocked(fsPath)
 		return nil
 	}
@@ -335,7 +337,7 @@ func (h *handler) removeLocked(fsPath string) {
 }
 
 func (h *handler) writeEntry(w http.ResponseWriter, r *http.Request, name string, entry *cacheEntry) {
-	w.Header().Set("Etag", etagFor(entry.modTime, entry.size))
+	w.Header().Set("Etag", etagFor(entry.modTime, entry.size, entry.version))
 	content := entry.data
 	if entry.gzip != nil && r.Header.Get("Range") == "" && compress.AcceptsGzip(r) {
 		w.Header().Set("Content-Encoding", "gzip")
@@ -345,12 +347,17 @@ func (h *handler) writeEntry(w http.ResponseWriter, r *http.Request, name string
 }
 
 func serveDiskFile(w http.ResponseWriter, r *http.Request, info os.FileInfo, f *os.File) {
-	w.Header().Set("Etag", etagFor(info.ModTime(), info.Size()))
+	w.Header().Set("Etag", etagFor(info.ModTime(), info.Size(), versionOf(info)))
 	http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 }
 
-func etagFor(modTime time.Time, size int64) string {
-	return `W/"` + strconv.FormatInt(modTime.UnixNano(), 16) + "-" + strconv.FormatInt(size, 16) + `"`
+func etagFor(modTime time.Time, size int64, version fileVersion) string {
+	return `W/"` +
+		strconv.FormatInt(modTime.UnixNano(), 16) + "-" +
+		strconv.FormatInt(size, 16) + "-" +
+		strconv.FormatInt(version.ctime, 16) + "-" +
+		strconv.FormatUint(version.ino, 16) + "-" +
+		strconv.FormatUint(version.dev, 16) + `"`
 }
 
 func (h *handler) serveNotFound(w http.ResponseWriter, r *http.Request) {

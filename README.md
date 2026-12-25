@@ -84,7 +84,8 @@ is permanently enabled for the domain.
 Static files up to 1 MiB are cached in memory together with their gzip-compressed
 version (up to 32 MiB total, evicting the least recently used entries); larger
 files are streamed from disk. A cache entry is invalidated when the file's
-modification time or size changes, so edits are served on the next request.
+modification time, size, inode, or change time changes, so edits and atomic
+replacements are served on the next request.
 Responses include a weak `ETag` and honor `If-None-Match` with `304 Not Modified`.
 
 ## Logging and privacy
