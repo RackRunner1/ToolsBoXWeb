@@ -24,6 +24,48 @@ func TestRestrictedPathsAndDirectoryListing(t *testing.T) {
 	}
 }
 
+func TestEnvSuffixFilesAreBlocked(t *testing.T) {
+	cfg := testConfig(t)
+	blocked := []string{
+		"prod.env",
+		"database.env",
+		"app.env.local",
+		"config.env.production",
+		"backup.env.bak",
+	}
+	for _, name := range blocked {
+		if err := os.WriteFile(filepath.Join(cfg.Root, name), []byte("SECRET_MARKER"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	allowed := []string{"environment.txt", "my-env-notes.txt", "envoy.txt"}
+	for _, name := range allowed {
+		if err := os.WriteFile(filepath.Join(cfg.Root, name), []byte("public"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	handler := NewHandler(cfg)
+	for _, name := range blocked {
+		got := request(t, handler, "/"+name)
+		if got.Code != http.StatusNotFound {
+			t.Errorf("GET /%s = %d; want 404", name, got.Code)
+		}
+		if strings.Contains(got.Body.String(), "SECRET_MARKER") {
+			t.Errorf("GET /%s leaked env file contents", name)
+		}
+		if cc := got.Header().Get("Cache-Control"); cc != "no-store" {
+			t.Errorf("GET /%s Cache-Control = %q; want no-store", name, cc)
+		}
+	}
+	for _, name := range allowed {
+		got := request(t, handler, "/"+name)
+		if got.Code != http.StatusOK {
+			t.Errorf("GET /%s = %d; want 200", name, got.Code)
+		}
+	}
+}
+
 func TestDotfilesAllowList(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.AllowDotfiles = []string{".nojekyll"}

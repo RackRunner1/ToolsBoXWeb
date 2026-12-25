@@ -21,7 +21,12 @@ func isDotfileSegment(segment string, allowed map[string]bool) bool {
 
 func isEnvSegment(segment string) bool {
 	name := strings.ToLower(strings.TrimLeft(segment, "."))
-	return name == "env" || strings.HasPrefix(name, "env.") || strings.HasPrefix(name, "env-") || strings.HasPrefix(name, "env_")
+	return name == "env" ||
+		strings.HasPrefix(name, "env.") ||
+		strings.HasPrefix(name, "env-") ||
+		strings.HasPrefix(name, "env_") ||
+		strings.HasSuffix(name, ".env") ||
+		strings.Contains(name, ".env.")
 }
 
 func IsBlockedPath(path string, allowed []string) bool {

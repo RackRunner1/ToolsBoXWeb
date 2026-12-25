@@ -69,7 +69,8 @@ Set `TBXM_MAINTENANCE=false` and restart again to bring the site back.
 
 Any path segment starting with a `.` returns 404, except names listed in
 `TBXM_ALLOW_DOTFILES` and `.well-known`. `.git` and `.env`
-files are always blocked, even if listed. Only `GET` and `HEAD` are accepted;
+files are always blocked, even if listed. This includes names such as `env`,
+`env.local`, `env-*`, `env_*`, `*.env`, and `*.env.*`. Only `GET` and `HEAD` are accepted;
 other methods return 405.
 
 ## Caching and HTTPS
