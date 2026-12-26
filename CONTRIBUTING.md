@@ -10,7 +10,7 @@ tooling improvements.
 ## Getting help
 
 For questions, ideas, or general help, use the GitHub Discussions of the main
-repository: [RackRunner1/ToolsBoXMachine](https://github.com/RackRunner1/ToolsBoXMachine/discussions).
+repository: [ToolsBoXCompany/ToolsBoXMachine](https://github.com/ToolsBoXCompany/ToolsBoXMachine/discussions).
 
 For bugs in ToolsBoXWeb, open an issue in this repository.
 
@@ -89,7 +89,7 @@ Fork the repository on GitHub, then clone your fork:
 ```sh
 git clone git@github.com:<your-username>/ToolsBoXWeb.git
 cd ToolsBoXWeb
-git remote add upstream git@github.com:RackRunner1/ToolsBoXWeb.git
+git remote add upstream git@github.com:ToolsBoXCompany/ToolsBoXWeb.git
 ```
 
 Create a topic branch:

@@ -93,7 +93,7 @@ It defaults to `TBXM_HOST=0.0.0.0`, `TBXM_PORT=8000`, `TBXM_ROOT=/var/www/tbxm`,
 if needed. The mounted site must be readable by UID `65532`.
 
 Each release publishes the image to the GitHub Container Registry as
-`ghcr.io/rackrunner1/toolsboxweb`, tagged with the release tag, plus `latest`
+`ghcr.io/toolsboxcompany/toolsboxweb`, tagged with the release tag, plus `latest`
 for stable releases.
 
 ## Caching and HTTPS
@@ -124,11 +124,11 @@ desired.
 
 | Topic | Where |
 | --- | --- |
-| Ideas | [GitHub Discussions](https://github.com/RackRunner1/ToolsBoXMachine/discussions) on `RackRunner1/ToolsBoXMachine` |
-| Help and other questions | [GitHub Discussions](https://github.com/RackRunner1/ToolsBoXMachine/discussions) on `RackRunner1/ToolsBoXMachine` |
-| Bugs | [Issues](https://github.com/RackRunner1/ToolsBoXWeb/issues) on `RackRunner1/ToolsBoXWeb` |
-| Fixes and features | [Pull requests](https://github.com/RackRunner1/ToolsBoXWeb/pulls) on `RackRunner1/ToolsBoXWeb` |
-| Security reports | Email [security@tbxm.org](mailto:security@tbxm.org) or use the [Security tab](https://github.com/RackRunner1/ToolsBoXWeb/security) of `RackRunner1/ToolsBoXWeb` |
+| Ideas | [GitHub Discussions](https://github.com/ToolsBoXCompany/ToolsBoXMachine/discussions) on `ToolsBoXCompany/ToolsBoXMachine` |
+| Help and other questions | [GitHub Discussions](https://github.com/ToolsBoXCompany/ToolsBoXMachine/discussions) on `ToolsBoXCompany/ToolsBoXMachine` |
+| Bugs | [Issues](https://github.com/ToolsBoXCompany/ToolsBoXWeb/issues) on `ToolsBoXCompany/ToolsBoXWeb` |
+| Fixes and features | [Pull requests](https://github.com/ToolsBoXCompany/ToolsBoXWeb/pulls) on `ToolsBoXCompany/ToolsBoXWeb` |
+| Security reports | Email [security@tbxm.org](mailto:security@tbxm.org) or use the [Security tab](https://github.com/ToolsBoXCompany/ToolsBoXWeb/security) of `ToolsBoXCompany/ToolsBoXWeb` |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
