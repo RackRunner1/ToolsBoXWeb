@@ -118,7 +118,8 @@ func (h *handler) resolvePath(rel string) (string, error) {
 }
 
 func (h *handler) openValidated(rel string) (*os.File, string, error) {
-	f, err := h.rootFS.Open(rel)
+	// O_NONBLOCK keeps a FIFO from blocking the request until a writer shows up.
+	f, err := h.rootFS.OpenFile(rel, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, "", err
 	}
