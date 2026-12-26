@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -44,6 +45,10 @@ func Load() (Config, error) {
 		return Config{}, errors.New("TBXM_ROOT must point to an existing directory")
 	}
 
+	if isFilesystemRoot(cfg.Root) {
+		return Config{}, errors.New("TBXM_ROOT must not be the filesystem root")
+	}
+
 	cfg.AllowDotfiles, err = dotfilesFromEnv("TBXM_ALLOW_DOTFILES")
 	if err != nil {
 		return Config{}, err
@@ -55,6 +60,15 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// isFilesystemRoot also catches relative paths and symlinks leading to "/".
+func isFilesystemRoot(dir string) bool {
+	resolved, err := filepath.Abs(dir)
+	if err == nil {
+		resolved, err = filepath.EvalSymlinks(resolved)
+	}
+	return err == nil && filepath.Dir(resolved) == resolved
 }
 
 func requiredEnv(key string) (string, error) {

@@ -40,7 +40,7 @@ Configuration:
 | --- | --- | --- |
 | `TBXM_HOST` | yes | Address to bind to |
 | `TBXM_PORT` | yes | TCP port (integer from 1 to 65535) |
-| `TBXM_ROOT` | yes | Existing directory containing the site |
+| `TBXM_ROOT` | yes | Existing directory containing the site; `/` is rejected |
 | `TBXM_ALLOW_DOTFILES` | no | Comma-separated dot-prefixed names to serve, e.g. `.nojekyll`; `.ht*` names are rejected (defaults to empty) |
 | `TBXM_COMPRESSION` | yes | Gzip text responses (HTML, CSS, JavaScript, JSON, SVG) for clients that accept it (`true` or `false`) |
 | `TBXM_MAINTENANCE` | yes | Serve a `503` maintenance page for every request (`true` or `false`) |

@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func setRequiredEnv(t *testing.T) {
 	t.Helper()
@@ -109,6 +113,23 @@ func TestLoadRejectsApacheFiles(t *testing.T) {
 
 			if _, err := Load(); err == nil {
 				t.Errorf("Load() with TBXM_ALLOW_DOTFILES=%q succeeded; want an error", value)
+			}
+		})
+	}
+}
+
+func TestLoadRejectsFilesystemRoot(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "root")
+	if err := os.Symlink("/", link); err != nil {
+		t.Skip(err)
+	}
+	for _, value := range []string{"/", "//", "/..", link} {
+		t.Run(value, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv("TBXM_ROOT", value)
+
+			if _, err := Load(); err == nil {
+				t.Errorf("Load() with TBXM_ROOT=%q succeeded; want an error", value)
 			}
 		})
 	}
