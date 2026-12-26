@@ -3,6 +3,7 @@ package compress
 import (
 	"compress/gzip"
 	"net/http"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -16,6 +17,9 @@ var compressibleTypes = map[string]bool{
 }
 
 func Gzip(next http.Handler) http.Handler {
+	// Bounds the CPU and memory spent compressing on the fly. When every slot
+	// is busy, responses are sent uncompressed.
+	slots := make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept-Encoding")
 		if !AcceptsGzip(r) || r.Header.Get("Range") != "" {
@@ -26,9 +30,9 @@ func Gzip(next http.Handler) http.Handler {
 		if r.Method == http.MethodHead {
 			base = headResponseWriter{w}
 		}
-		gw := &gzipWriter{ResponseWriter: base}
+		gw := &gzipWriter{ResponseWriter: base, slots: slots}
+		defer gw.close()
 		next.ServeHTTP(gw, r)
-		gw.close()
 	})
 }
 
@@ -67,6 +71,7 @@ func (w headResponseWriter) Write(p []byte) (int, error) {
 type gzipWriter struct {
 	http.ResponseWriter
 	gz      *gzip.Writer
+	slots   chan struct{}
 	started bool
 }
 
@@ -75,10 +80,10 @@ func (w *gzipWriter) WriteHeader(status int) {
 		return
 	}
 	w.started = true
-	if compressible(w.Header(), status) {
+	if compressible(w.Header(), status) && w.acquire() {
 		w.Header().Del("Content-Length")
 		w.Header().Set("Content-Encoding", "gzip")
-		w.gz = gzip.NewWriter(w.ResponseWriter)
+		w.gz, _ = gzip.NewWriterLevel(w.ResponseWriter, gzip.BestSpeed)
 	}
 	w.ResponseWriter.WriteHeader(status)
 }
@@ -96,6 +101,16 @@ func (w *gzipWriter) Write(p []byte) (int, error) {
 func (w *gzipWriter) close() {
 	if w.gz != nil {
 		w.gz.Close()
+		<-w.slots
+	}
+}
+
+func (w *gzipWriter) acquire() bool {
+	select {
+	case w.slots <- struct{}{}:
+		return true
+	default:
+		return false
 	}
 }
 

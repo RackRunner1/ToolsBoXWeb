@@ -14,6 +14,11 @@ import (
 	"tbxm/internal/config"
 )
 
+const (
+	maxConnections = 1024
+	maxHeaderBytes = 16 << 10
+)
+
 func Run(cfg config.Config, handler http.Handler) error {
 	addr := net.JoinHostPort(cfg.Host, cfg.Port)
 	srv := &http.Server{
@@ -23,6 +28,7 @@ func Run(cfg config.Config, handler http.Handler) error {
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    maxHeaderBytes,
 	}
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -34,7 +40,7 @@ func Run(cfg config.Config, handler http.Handler) error {
 
 	serverErr := make(chan error, 1)
 	go func() {
-		serverErr <- srv.Serve(listener)
+		serverErr <- srv.Serve(limitListener(listener, maxConnections))
 	}()
 
 	slog.Info("server started", "address", addr)

@@ -104,6 +104,11 @@ are added by the server. TLS and HSTS are intentionally left to a TLS-terminatin
 reverse proxy, which should also redirect HTTP to HTTPS and set HSTS once HTTPS
 is permanently enabled for the domain.
 
+The server accepts at most 1024 simultaneous connections and limits request
+headers to 16 KiB. Files larger than 1 MiB are compressed on the fly, with a
+limited number of compressions running at once; beyond that limit they are sent
+uncompressed.
+
 Static files up to 1 MiB are cached in memory together with their gzip-compressed
 version (up to 32 MiB total, evicting the least recently used entries); larger
 files are streamed from disk. A cache entry is invalidated when the file's

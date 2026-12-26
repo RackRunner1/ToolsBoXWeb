@@ -33,6 +33,7 @@ CapabilityBoundingSet=
 AmbientCapabilities=
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 UMask=0027
+MemoryMax=512M
 
 [Install]
 WantedBy=multi-user.target
