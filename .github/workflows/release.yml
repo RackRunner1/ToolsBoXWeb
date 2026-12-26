@@ -320,6 +320,7 @@ jobs:
             server.sha256
 
       - name: Mirror the repository to GitLab
+        if: ${{ github.ref != 'refs/heads/server-edition' }}
         env:
           GITLAB_TOKEN: ${{ secrets.TOKEN_GITLAB }}
         run: |
@@ -347,6 +348,7 @@ jobs:
             'refs/tags/*:refs/tags/*'
 
       - name: Create the GitLab release
+        if: ${{ github.ref != 'refs/heads/server-edition' }}
         env:
           GITLAB_TOKEN: ${{ secrets.TOKEN_GITLAB }}
           TAG: ${{ needs.build.outputs.tag }}
