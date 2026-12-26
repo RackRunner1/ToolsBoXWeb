@@ -125,7 +125,8 @@ Responses include an opaque weak `ETag` derived from the file metadata and honor
 
 The server does **not** log HTTP requests, URLs, client IP addresses, user
 agents, referrers, or other visitor activity. Logs are limited to startup,
-shutdown, and operational errors. A reverse proxy or hosting platform may have
+shutdown, and operational errors. File errors (403 and 500) are logged at most
+once a minute, without the requested path. A reverse proxy or hosting platform may have
 its own access logs; disable those separately if visitor-level logging is not
 desired.
 

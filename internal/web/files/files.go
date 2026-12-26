@@ -8,8 +8,10 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -19,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -414,7 +417,27 @@ func serveFileError(w http.ResponseWriter, err error) {
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
 		status = http.StatusNotFound
 	}
+	if status != http.StatusNotFound {
+		logFileError(status, err)
+	}
 	http.Error(w, http.StatusText(status), status)
+}
+
+var lastErrorLog atomic.Int64
+
+// logFileError records at most one error per minute. It drops the file path,
+// which comes from the request URL and would amount to visitor logging.
+func logFileError(status int, err error) {
+	now := time.Now().UnixNano()
+	last := lastErrorLog.Load()
+	if now-last < int64(time.Minute) || !lastErrorLog.CompareAndSwap(last, now) {
+		return
+	}
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		err = fmt.Errorf("%s: %w", pathErr.Op, pathErr.Err)
+	}
+	slog.Error("cannot serve file", "status", status, "error", err)
 }
 
 func contentTypeFor(name string, data []byte) string {
