@@ -32,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
+      attestations: write
     outputs:
       name: ${{ steps.inputs.outputs.name }}
       tag: ${{ steps.inputs.outputs.tag }}
@@ -126,11 +128,21 @@ jobs:
       - name: Smoke test the release binary
         run: ./scripts/smoke-test.sh ./server
 
+      - name: Compute the checksum
+        run: sha256sum server > server.sha256
+
+      - name: Attest the build provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: server
+
       - name: Upload the release binary
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: server
-          path: server
+          path: |
+            server
+            server.sha256
           if-no-files-found: error
 
   release:
@@ -153,7 +165,9 @@ jobs:
           path: .
 
       - name: Make the release binary executable
-        run: chmod +x server
+        run: |
+          sha256sum -c server.sha256
+          chmod +x server
 
       - name: Generate the release notes
         id: notes
@@ -301,7 +315,9 @@ jobs:
           make_latest: ${{ (inputs.prerelease || github.ref == 'refs/heads/server-edition') && 'false' || 'true' }}
           generate_release_notes: false
           fail_on_unmatched_files: true
-          files: server
+          files: |
+            server
+            server.sha256
 
       - name: Mirror the repository to GitLab
         env:
@@ -349,8 +365,10 @@ jobs:
 
           PAYLOAD=$(jq -n --arg tag "$TAG" --arg name "$RELEASE_NAME" --arg desc "$BODY" \
             --arg server "${DOWNLOAD_BASE}/server" \
+            --arg checksum "${DOWNLOAD_BASE}/server.sha256" \
             '{tag_name: $tag, name: $name, description: $desc,
-              assets: {links: [{name: "server", url: $server}]}}')
+              assets: {links: [{name: "server", url: $server},
+                               {name: "server.sha256", url: $checksum}]}}')
 
           STATUS=$(curl -s -o /dev/null -w '%{http_code}' -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "$API/$TAG")
           if [ "$STATUS" = "200" ]; then

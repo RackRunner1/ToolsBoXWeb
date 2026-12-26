@@ -164,6 +164,14 @@ For a pre-release, the changelog covers all commits since the latest release
 latest stable release, including changes that shipped in pre-releases in
 between.
 
+Each release ships `server.sha256` and a signed build provenance attestation.
+To verify a downloaded binary:
+
+```sh
+sha256sum -c server.sha256
+gh attestation verify server --repo ToolsBoXCompany/ToolsBoXWeb
+```
+
 ## Source layout
 
 - `cmd/tbxm`: executable entry point.
