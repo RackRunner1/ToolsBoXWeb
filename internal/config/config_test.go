@@ -100,3 +100,16 @@ func TestLoadRequiresVariablesExceptAllowDotfiles(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadRejectsApacheFiles(t *testing.T) {
+	for _, value := range []string{".htaccess", ".htpasswd", ".nojekyll,.HTPasswd"} {
+		t.Run(value, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv("TBXM_ALLOW_DOTFILES", value)
+
+			if _, err := Load(); err == nil {
+				t.Errorf("Load() with TBXM_ALLOW_DOTFILES=%q succeeded; want an error", value)
+			}
+		})
+	}
+}

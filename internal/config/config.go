@@ -87,6 +87,9 @@ func dotfilesFromEnv(key string) ([]string, error) {
 		if !strings.HasPrefix(name, ".") || strings.ContainsAny(name, "/\\") || name == "." || name == ".." {
 			return nil, fmt.Errorf("%s entries must be dot-prefixed names without slashes, got %q", key, name)
 		}
+		if strings.HasPrefix(strings.ToLower(name), ".ht") {
+			return nil, fmt.Errorf("%s cannot allow .ht* files, got %q", key, name)
+		}
 		names = append(names, name)
 	}
 	return names, nil
