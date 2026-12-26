@@ -149,9 +149,9 @@ go build ./cmd/tbxm
 ```
 
 The CI workflow runs tests and `go vet` for pushes and pull requests. Releases
-are created manually by running the `Create Release` workflow and providing a
-release name, a tag (for example `v1.0.0` or `v1.0.0-beta.1`), and whether it is
-a pre-release. The workflow creates the tag on the selected commit, generates
+are created manually by running the `Create Release` workflow from `main` or
+`server-edition` and providing a release name, a tag (for example `v1.0.0` or
+`v1.0.0-beta.1`), and whether it is a pre-release. The workflow creates the tag on the selected commit, generates
 a categorized changelog, and builds and publishes the Docker image to GHCR.
 
 For a pre-release, the changelog covers all commits since the latest release
