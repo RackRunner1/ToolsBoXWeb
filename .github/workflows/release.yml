@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       prerelease:
-        description: "Mark this release as a pre-release"
+        description: "Mark this release as a pre-release (not allowed on server-edition)"
         required: false
         type: boolean
         default: false
@@ -37,6 +37,16 @@ jobs:
       tag: ${{ steps.inputs.outputs.tag }}
 
     steps:
+      - name: Refuse the pre-release checkbox on server-edition
+        env:
+          BRANCH: ${{ github.ref_name }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if [ "$BRANCH" = "server-edition" ] && [ "$PRERELEASE" = "true" ]; then
+            echo "::error::Do not check 'Mark this release as a pre-release' on the server-edition branch: canceling the release."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
