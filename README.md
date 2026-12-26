@@ -108,7 +108,8 @@ reverse proxy, which should also redirect HTTP to HTTPS and set HSTS once HTTPS
 is permanently enabled for the domain.
 
 The server accepts at most 1024 simultaneous connections and limits request
-headers to 16 KiB. Files larger than 1 MiB are compressed on the fly, with a
+headers to 16 KiB. A response is dropped after 60 seconds without progress, or
+after one hour in total. Files larger than 1 MiB are compressed on the fly, with a
 limited number of compressions running at once; beyond that limit they are sent
 uncompressed.
 
