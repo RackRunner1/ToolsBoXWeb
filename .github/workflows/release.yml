@@ -264,7 +264,7 @@ jobs:
           name: ${{ needs.build.outputs.name }}
           body: ${{ steps.notes.outputs.body }}
           prerelease: ${{ inputs.prerelease }}
-          make_latest: ${{ inputs.prerelease || github.ref == 'refs/heads/server-edition' ? 'false' : 'true' }}
+          make_latest: ${{ (inputs.prerelease || github.ref == 'refs/heads/server-edition') && 'false' || 'true' }}
           generate_release_notes: false
           fail_on_unmatched_files: true
           files: server
