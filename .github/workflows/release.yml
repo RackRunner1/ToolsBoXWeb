@@ -143,6 +143,7 @@ jobs:
           RELEASE_TAG: ${{ needs.build.outputs.tag }}
           REPOSITORY: ${{ github.repository }}
           PRERELEASE: ${{ inputs.prerelease }}
+          BRANCH: ${{ github.ref_name }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           latest_release_tag() {
@@ -151,7 +152,20 @@ jobs:
               2>/dev/null || true
           }
 
-          if [ "$PRERELEASE" = "true" ]; then
+          latest_server_release_tag() {
+            gh api --paginate --slurp "repos/${REPOSITORY}/releases?per_page=100" \
+              --jq '[.[][] | select(.draft == false) | select(.target_commitish == "server-edition" or (.tag_name | endswith("-server")))] | sort_by(.created_at) | reverse | .[0].tag_name // empty' \
+              2>/dev/null || true
+          }
+
+          if [ "$BRANCH" = "server-edition" ]; then
+            # A server-edition release builds on the latest server-edition release.
+            LAST_TAG="$(latest_server_release_tag)"
+            if [ -z "$LAST_TAG" ]; then
+              # No server-edition release yet: fall back to the most recent tag.
+              LAST_TAG="$(git for-each-ref refs/tags --sort=-creatordate --format='%(refname:short)' | head -n 1 || true)"
+            fi
+          elif [ "$PRERELEASE" = "true" ]; then
             # A pre-release builds on the latest release, pre-release or not.
             LAST_TAG="$(latest_release_tag)"
             if [ -z "$LAST_TAG" ]; then
@@ -264,6 +278,7 @@ jobs:
           name: ${{ needs.build.outputs.name }}
           body: ${{ steps.notes.outputs.body }}
           prerelease: ${{ inputs.prerelease }}
+          target_commitish: ${{ github.ref_name }}
           make_latest: ${{ (inputs.prerelease || github.ref == 'refs/heads/server-edition') && 'false' || 'true' }}
           generate_release_notes: false
           fail_on_unmatched_files: true
