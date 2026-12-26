@@ -132,6 +132,9 @@ func Headers(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		// No script or style restrictions: they depend on the hosted site.
+		w.Header().Set("Content-Security-Policy", "base-uri 'self'; frame-ancestors 'self'; object-src 'none'")
+		w.Header().Set("Permissions-Policy", "camera=(), geolocation=(self), microphone=()")
 		next.ServeHTTP(w, r)
 	})
 }

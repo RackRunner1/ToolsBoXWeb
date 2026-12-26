@@ -298,9 +298,11 @@ func TestOnlyGetAndHeadAreAllowed(t *testing.T) {
 func TestSecurityHeaders(t *testing.T) {
 	got := request(t, NewHandler(testConfig(t)), "/")
 	for name, want := range map[string]string{
-		"X-Content-Type-Options": "nosniff",
-		"X-Frame-Options":        "SAMEORIGIN",
-		"Referrer-Policy":        "strict-origin-when-cross-origin",
+		"X-Content-Type-Options":  "nosniff",
+		"X-Frame-Options":         "SAMEORIGIN",
+		"Referrer-Policy":         "strict-origin-when-cross-origin",
+		"Content-Security-Policy": "base-uri 'self'; frame-ancestors 'self'; object-src 'none'",
+		"Permissions-Policy":      "camera=(), geolocation=(self), microphone=()",
 	} {
 		if got.Header().Get(name) != want {
 			t.Errorf("%s = %q; want %q", name, got.Header().Get(name), want)

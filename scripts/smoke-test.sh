@@ -99,6 +99,7 @@ expect_header "Cache-Control" "no-cache" "$base/"
 expect_header "X-Content-Type-Options" "nosniff" "$base/"
 expect_header "X-Frame-Options" "SAMEORIGIN" "$base/"
 expect_header "Referrer-Policy" "strict-origin-when-cross-origin" "$base/"
+expect_header "Content-Security-Policy" "base-uri 'self'; frame-ancestors 'self'; object-src 'none'" "$base/"
 
 expect_body "clean page" "$base/page"
 expect_body "docs page" "$base/docs/"

@@ -103,7 +103,10 @@ for stable releases.
 
 HTML responses use `Cache-Control: no-cache`; successful non-HTML files are
 cached for one hour; error responses use `no-store`. Security response headers
-are added by the server. TLS and HSTS are intentionally left to a TLS-terminating
+are added by the server. The `Content-Security-Policy` only restricts framing,
+`<base>`, and plugins (`<object>`, `<embed>`); it does not restrict scripts or
+styles. Camera and microphone access are disabled, and geolocation is limited to
+the site itself. TLS and HSTS are intentionally left to a TLS-terminating
 reverse proxy, which should also redirect HTTP to HTTPS and set HSTS once HTTPS
 is permanently enabled for the domain.
 
