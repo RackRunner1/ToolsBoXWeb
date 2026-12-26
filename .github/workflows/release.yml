@@ -332,7 +332,7 @@ jobs:
 
   docker:
     needs: [build, release]
-    if: github.ref == 'refs/heads/server-edition'
+    if: github.ref == 'refs/heads/server-edition' && !inputs.prerelease
     runs-on: ubuntu-latest
     permissions:
       contents: read
