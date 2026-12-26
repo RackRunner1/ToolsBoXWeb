@@ -264,7 +264,7 @@ jobs:
           name: ${{ needs.build.outputs.name }}
           body: ${{ steps.notes.outputs.body }}
           prerelease: ${{ inputs.prerelease }}
-          make_latest: ${{ inputs.prerelease && 'false' || 'true' }}
+          make_latest: ${{ inputs.prerelease || github.ref == 'refs/heads/server-edition' ? 'false' : 'true' }}
           generate_release_notes: false
           fail_on_unmatched_files: true
           files: server
@@ -367,7 +367,7 @@ jobs:
           images: ${{ steps.image.outputs.name }}
           tags: |
             type=raw,value=${{ needs.build.outputs.tag }}
-            type=raw,value=latest,enable=${{ !inputs.prerelease }}
+            type=raw,value=latest,enable=${{ !inputs.prerelease && github.ref != 'refs/heads/server-edition' }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
 
