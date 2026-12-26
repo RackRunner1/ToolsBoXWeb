@@ -347,7 +347,7 @@ jobs:
 
   docker:
     needs: [build, release]
-    if: github.ref == 'refs/heads/server-edition' && !inputs.prerelease
+    if: ${{ !inputs.prerelease && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/server-edition') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -383,7 +383,8 @@ jobs:
           images: ${{ steps.image.outputs.name }}
           tags: |
             type=raw,value=${{ needs.build.outputs.tag }}
-            type=raw,value=latest,enable=${{ !inputs.prerelease }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=server,enable=${{ github.ref == 'refs/heads/server-edition' }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
 
