@@ -66,6 +66,36 @@ func TestEnvSuffixFilesAreBlocked(t *testing.T) {
 	}
 }
 
+func TestSensitiveFilesAreBlocked(t *testing.T) {
+	cfg := testConfig(t)
+	blocked := []string{
+		"env~", "config.env~", "app.env-old", "prod.env_bak",
+		"index.html~", "config.php.bak", "server.key", "cert.PEM",
+		"backup.sql", "id_rsa", "id_ed25519.pub",
+	}
+	allowed := []string{"keys.html", "sql-guide.txt", "monkey.txt"}
+	for _, name := range append(append([]string(nil), blocked...), allowed...) {
+		if err := os.WriteFile(filepath.Join(cfg.Root, name), []byte("content"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("backup.sql", filepath.Join(cfg.Root, "alias.txt")); err != nil {
+		t.Fatal(err)
+	}
+
+	handler := NewHandler(cfg)
+	for _, name := range append(blocked, "alias.txt") {
+		if got := request(t, handler, "/"+name); got.Code != http.StatusNotFound {
+			t.Errorf("GET /%s = %d; want 404", name, got.Code)
+		}
+	}
+	for _, name := range []string{"keys", "sql-guide.txt", "monkey.txt"} {
+		if got := request(t, handler, "/"+name); got.Code != http.StatusOK {
+			t.Errorf("GET /%s = %d; want 200", name, got.Code)
+		}
+	}
+}
+
 func TestDotfilesAllowList(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.AllowDotfiles = []string{".nojekyll"}

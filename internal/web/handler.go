@@ -24,6 +24,7 @@ func NewHandler(cfg config.Config) http.Handler {
 	handler = urls.Clean(cfg.Root, handler, allowedDotfiles...)
 	handler = security.HideDotfiles(handler, allowedDotfiles)
 	handler = security.HideEnv(handler)
+	handler = security.HideSensitive(handler)
 	handler = security.HideGit(handler)
 	handler = security.AllowMethods(handler)
 	handler = maintenance.Middleware(cfg.Maintenance, handler)

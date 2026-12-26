@@ -70,7 +70,10 @@ Set `TBXM_MAINTENANCE=false` and restart again to bring the site back.
 Any path segment starting with a `.` returns 404, except names listed in
 `TBXM_ALLOW_DOTFILES` and `.well-known`. `.git` and `.env`
 files are always blocked, even if listed. This includes names such as `env`,
-`env.local`, `env-*`, `env_*`, `*.env`, and `*.env.*`. Only `GET` and `HEAD` are accepted;
+`env.local`, `env-*`, `env_*`, `*.env`, `*.env.*`, `*.env-*`, `*.env_*`, and
+their `~` backups. Backup and secret files are also always blocked: `*~`,
+`*.bak`, `*.key`, `*.pem`, `*.sql`, `id_rsa*`, `id_dsa*`, `id_ecdsa*`, and
+`id_ed25519*`. Only `GET` and `HEAD` are accepted;
 other methods return 405.
 
 ## Docker

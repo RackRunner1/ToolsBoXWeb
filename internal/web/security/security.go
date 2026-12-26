@@ -20,13 +20,30 @@ func isDotfileSegment(segment string, allowed map[string]bool) bool {
 }
 
 func isEnvSegment(segment string) bool {
-	name := strings.ToLower(strings.TrimLeft(segment, "."))
+	name := strings.ToLower(strings.Trim(strings.TrimLeft(segment, "."), "~"))
 	return name == "env" ||
 		strings.HasPrefix(name, "env.") ||
 		strings.HasPrefix(name, "env-") ||
 		strings.HasPrefix(name, "env_") ||
 		strings.HasSuffix(name, ".env") ||
-		strings.Contains(name, ".env.")
+		strings.Contains(name, ".env.") ||
+		strings.Contains(name, ".env-") ||
+		strings.Contains(name, ".env_")
+}
+
+func isSensitiveSegment(segment string) bool {
+	name := strings.ToLower(segment)
+	for _, suffix := range []string{"~", ".bak", ".key", ".pem", ".sql"} {
+		if strings.HasSuffix(name, suffix) {
+			return true
+		}
+	}
+	for _, prefix := range []string{"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"} {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func IsBlockedPath(path string, allowed []string) bool {
@@ -35,7 +52,7 @@ func IsBlockedPath(path string, allowed []string) bool {
 		allow[name] = true
 	}
 	for _, segment := range pathSegments(path) {
-		if isGitSegment(segment) || isEnvSegment(segment) || isDotfileSegment(segment, allow) {
+		if isGitSegment(segment) || isEnvSegment(segment) || isSensitiveSegment(segment) || isDotfileSegment(segment, allow) {
 			return true
 		}
 	}
@@ -88,6 +105,19 @@ func HideEnv(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, segment := range pathSegments(r.URL.Path) {
 			if isEnvSegment(segment) {
+				w.Header().Set("Cache-Control", "no-store")
+				http.NotFound(w, r)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func HideSensitive(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, segment := range pathSegments(r.URL.Path) {
+			if isSensitiveSegment(segment) {
 				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)
 				return
