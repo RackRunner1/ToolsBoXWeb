@@ -73,6 +73,29 @@ files are always blocked, even if listed. This includes names such as `env`,
 `env.local`, `env-*`, `env_*`, `*.env`, and `*.env.*`. Only `GET` and `HEAD` are accepted;
 other methods return 405.
 
+## Docker
+
+Build the image locally:
+
+```sh
+docker build -t tbxm .
+```
+
+Run it with a site mounted at `/var/www/tbxm`:
+
+```sh
+docker run --rm -p 127.0.0.1:8000:8000 -v /path/to/site:/var/www/tbxm:ro tbxm
+```
+
+The image is based on `scratch` and runs as a non-root user (UID/GID `65532`).
+It defaults to `TBXM_HOST=0.0.0.0`, `TBXM_PORT=8000`, `TBXM_ROOT=/var/www/tbxm`,
+`TBXM_COMPRESSION=true`, and `TBXM_MAINTENANCE=false`; override them with `-e`
+if needed. The mounted site must be readable by UID `65532`.
+
+Each release publishes the image to the GitHub Container Registry as
+`ghcr.io/rackrunner1/toolsboxweb`, tagged with the release tag, plus `latest`
+for stable releases.
+
 ## Caching and HTTPS
 
 HTML responses use `Cache-Control: no-cache`; successful non-HTML files are
@@ -120,8 +143,8 @@ go build ./cmd/tbxm
 The CI workflow runs tests and `go vet` for pushes and pull requests. Releases
 are created manually by running the `Create Release` workflow and providing a
 release name, a tag (for example `v1.0.0` or `v1.0.0-beta.1`), and whether it is
-a pre-release. The workflow creates the tag on the selected commit and
-generates a categorized changelog.
+a pre-release. The workflow creates the tag on the selected commit, generates
+a categorized changelog, and builds and publishes the Docker image to GHCR.
 
 For a pre-release, the changelog covers all commits since the latest release
 (pre-release or stable). For a stable release, it covers all commits since the
